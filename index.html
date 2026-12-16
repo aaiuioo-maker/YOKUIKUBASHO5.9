@@ -295,7 +295,8 @@ body{position:fixed;inset:0;width:100%}
 .mv-tm button.on{background:var(--app-blue);border-color:var(--app-blue);color:#fff}
 .mv-tm button.t18.on{background:#f2c200;border-color:#f2c200;color:#222}
 /* ピンの上の名前の吹き出し（いつも出ている） */
-.leaflet-tooltip.mv-name{background:#fff;color:#222;border:1.5px solid var(--app-blue);border-radius:8px;padding:2px 7px;font-size:12px;font-weight:700;font-family:inherit;box-shadow:0 1px 4px rgba(0,0,0,.25);white-space:nowrap;max-width:9em;overflow:hidden;text-overflow:ellipsis}
+.leaflet-tooltip.mv-name{background:#fff;color:#222;border:1.5px solid var(--app-blue);border-radius:8px;padding:2px 7px;font-size:12px;font-weight:700;font-family:inherit;box-shadow:0 1px 4px rgba(0,0,0,.25);white-space:nowrap;max-width:9em;text-align:center;line-height:1.3;overflow:hidden;text-overflow:ellipsis}
+.leaflet-tooltip.mv-name small{display:block;font-size:10px;font-weight:600;color:#555;line-height:1.2;text-align:center;overflow:hidden;text-overflow:ellipsis}
 .leaflet-tooltip-top.mv-name:before{border-top-color:var(--app-blue)}
 /* ピンの吹き出しの「番号を変える」 */
 .mv-num{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-size:12px;color:#444}
@@ -2128,6 +2129,15 @@ async function openFolderMap(fi){
   if(pts.length===1)mvMap.setView(pts[0],16);
   else if(pts.length)mvMap.fitBounds(pts,{padding:[40,40],maxZoom:17});
 }
+// 住所から町の名前だけを取り出す（都道府県・市・区を外し、番地の数字の前まで）
+//   例：京都府京都市伏見区深草瓦町57-2 → 深草瓦町、伏見区深草直違橋10丁目148 → 深草直違橋
+function townOf(addr){
+  let a=cleanAddr(addr||'').replace(/[\s　].*$/,'');
+  // 区があれば区のあとから（京都市伏見区・東京都新宿区）。なければ郡の町村のあと、市のあとから（宇治市など）
+  const m=a.match(/^.*?[市都].*?区/)||a.match(/^.*?郡.+?[町村]/)||a.match(/^.*?市/);
+  if(m)a=a.slice(m[0].length);
+  return a.replace(/[0-9０-９一二三四五六七八九十]+(丁目|番|-|－|ー|$).*$/,'').replace(/[0-9０-９].*$/,'').trim();
+}
 // ピンを描く（番号は一覧の順番。19-21 の場所は赤、ほかは青）
 let mvFi=-1,mvMarks=[];
 function drawPins(){
@@ -2139,7 +2149,7 @@ function drawPins(){
     const m=L.marker([g.lat,g.lon],{icon:L.divIcon({className:'',html:`<div class="mv-pin${timeCls(p.time)}">${k+1}</div>`,iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-15]})})
       .bindPopup(popupHTML(k),{autoPanPaddingTopLeft:[10,60]})
       // ピンの上に、いつも名前だけの吹き出しを出す
-      .bindTooltip(esc(p.name||''),{permanent:true,direction:'top',offset:[0,-14],className:'mv-name'})
+      .bindTooltip(esc(p.name||'')+(townOf(p.addr)?'<small>'+esc(townOf(p.addr))+'</small>':''),{permanent:true,direction:'top',offset:[0,-14],className:'mv-name'})
       .addTo(mvLayer);
     mvMarks.push(m);
     pts.push([g.lat,g.lon]);
