@@ -939,8 +939,6 @@ body{position:fixed;inset:0;width:100%}
       <button class="mv-tab" data-k="std" onclick="setBase('std')">標準</button>
       <button class="mv-tab" data-k="esri" onclick="setBase('esri')">Esri</button>
       <button class="mv-tab" data-k="hot" onclick="setBase('hot')">HOT</button>
-      <button class="mv-tab" data-k="topo" onclick="setBase('topo')">地形</button>
-      <button class="mv-tab" data-k="blank" onclick="setBase('blank')">白地図</button>
     </div>
     <!-- 現在地（右下）。押すと自分の位置を赤い丸で出して、そこへ移動する -->
     <button class="mv-loc" id="mvLoc" onclick="locateMe()" aria-label="現在地"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2.9L13.4 21z"/></svg></button>
@@ -2006,8 +2004,6 @@ const MV_BASES={
   osm:  {name:'OSM',url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',maxZoom:19,attr:OSM_ATTR},
   esri: {name:'Esri',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',maxZoom:19,attr:'Tiles &copy; <a href="https://www.esri.com/" target="_blank">Esri</a>'},
   hot:  {name:'HOT',url:'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',maxZoom:19,attr:OSM_ATTR+' / <a href="https://www.hotosm.org/" target="_blank">HOT</a>'},
-  topo: {name:'地形',url:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',maxZoom:18,native:17,attr:OSM_ATTR+' / <a href="https://opentopomap.org" target="_blank">OpenTopoMap</a>'},
-  blank:{name:'白地図',url:'https://cyberjapandata.gsi.go.jp/xyz/blank/{z}/{x}/{y}.png',maxZoom:18,native:14,attr:GSI_ATTR}
 };
 // はじめは OSM。前に「標準」を選んで覚えていた端末も、一度だけ OSM にもどす
 let mvBaseKey='osm',mvBaseLayer=null;
