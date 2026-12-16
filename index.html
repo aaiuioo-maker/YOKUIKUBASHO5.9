@@ -176,6 +176,7 @@ body{position:fixed;inset:0;width:100%}
 /* 配達時間のしるし（18-20 はオレンジ、19-21 は緑） */
 .pi-time{display:inline-block;font-size:10.5px;font-weight:700;color:#fff;border-radius:5px;padding:1px 5px;margin-right:5px;vertical-align:1px;line-height:1.4}
 .pi-time.t19{background:#e02020}
+.pi-time.t18{background:#f2c200;color:#222}
 .pi-time.tx{background:#5a6270}
 .det-tm-in{width:100%;box-sizing:border-box;border:1px solid #ccc;border-radius:8px;padding:8px;font-size:16px;font-family:inherit;margin-top:6px}
 .pi.done .pi-time{opacity:.55}
@@ -184,6 +185,8 @@ body{position:fixed;inset:0;width:100%}
 .tm-btn{border-radius:10px;padding:10px 4px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;background:#fff}
 .tm-btn.t19{border:2px solid #e02020;color:#e02020}
 .tm-btn.t19.on{background:#e02020;color:#fff}
+.tm-btn.t18{border:2px solid #d9ae00;color:#8a6d00}
+.tm-btn.t18.on{background:#f2c200;border-color:#f2c200;color:#222}
 /* 備考：左に 19時〜21時 のボタン、右に何でも書ける欄 */
 .tm-line{display:flex;align-items:center;gap:8px}
 .tm-line .tm-btn{flex-shrink:0;padding:8px 10px;font-size:14px;margin:2px 0 4px}
@@ -205,7 +208,8 @@ body{position:fixed;inset:0;width:100%}
 .pi-addr{font-size:10.5px;line-height:1.35;color:var(--app-sub);margin-top:1px;white-space:normal;word-break:break-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* 一覧の番号（地図のピンと同じ番号・同じ色。19-21 は赤） */
 .pi-num{width:20px;height:20px;border-radius:50%;background:var(--app-blue);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.pi-num.t19{background:#e02020}
+/* 番号の背景：18-20 は黄色。19-21 と指定なしは青 */
+.pi-num.t18{background:#f2c200;color:#222}
 .pi.done .pi-num{opacity:.5}
 .pi-note{font-size:11px;font-weight:400;color:var(--app-sub);background:#f0f0f0;border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:1px}
 .pi.sel .pi-note{background:#dde8ff;color:var(--app-blue)}
@@ -284,7 +288,12 @@ body{position:fixed;inset:0;width:100%}
 .mv-tab.on{background:var(--app-blue);color:#fff}
 .mv-pin{width:30px;height:30px;border-radius:50%;background:var(--app-blue);color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;box-shadow:0 2px 6px rgba(0,0,0,.35)}
 /* 配達時間を指定した場所のピン：18-20 はオレンジ、19-21 は緑（指定なしは青のまま） */
-.mv-pin.t19{background:#e02020}
+.mv-pin.t18{background:#f2c200;color:#222}
+/* 地図の吹き出しの「時間指定」 */
+.mv-tm{display:flex;align-items:center;gap:5px;margin:0 0 8px;font-size:12px;color:#444}
+.mv-tm button{border:1.5px solid #c4c4cc;background:#fff;border-radius:8px;padding:5px 7px;font-size:12.5px;font-weight:700;font-family:inherit;cursor:pointer;color:#444}
+.mv-tm button.on{background:var(--app-blue);border-color:var(--app-blue);color:#fff}
+.mv-tm button.t18.on{background:#f2c200;border-color:#f2c200;color:#222}
 /* ピンの上の名前の吹き出し（いつも出ている） */
 .leaflet-tooltip.mv-name{background:#fff;color:#222;border:1.5px solid var(--app-blue);border-radius:8px;padding:2px 7px;font-size:12px;font-weight:700;font-family:inherit;box-shadow:0 1px 4px rgba(0,0,0,.25);white-space:nowrap;max-width:9em;overflow:hidden;text-overflow:ellipsis}
 .leaflet-tooltip-top.mv-name:before{border-top-color:var(--app-blue)}
@@ -845,7 +854,8 @@ body{position:fixed;inset:0;width:100%}
         <div class="ff">
           <label>備考</label>
           <div class="tm-line">
-            <button type="button" class="tm-btn t19" data-t="19-21" onclick="pickTime('19-21')">19時〜21時</button>
+            <button type="button" class="tm-btn t18" data-t="18-20" onclick="pickTime('18-20')">18〜20時</button>
+            <button type="button" class="tm-btn t19" data-t="19-21" onclick="pickTime('19-21')">19〜21時</button>
             <input id="fTime" type="text" placeholder="例：午前中、裏口から" oninput="typeTime(this.value)">
           </div>
         </div>
@@ -991,7 +1001,8 @@ body{position:fixed;inset:0;width:100%}
         <div class="det-key" style="padding-top:0">備考</div>
         <div class="det-val">
           <div class="tm-line">
-            <button type="button" class="tm-btn t19 det-tm" data-t="19-21" onclick="setDetTime('19-21')">19時〜21時</button>
+            <button type="button" class="tm-btn t18 det-tm" data-t="18-20" onclick="setDetTime('18-20')">18〜20時</button>
+            <button type="button" class="tm-btn t19 det-tm" data-t="19-21" onclick="setDetTime('19-21')">19〜21時</button>
             <input id="dTime" type="text" class="det-tm-in" placeholder="備考を書く" onchange="typeDetTime(this.value)" style="margin-top:0">
           </div>
         </div>
@@ -1327,7 +1338,7 @@ function mapRowHTML(){return document.getElementById('mapRowTpl').innerHTML;}
 function rowsHTML(list){
   return '<div class="place-list">'+list.map(([p,i],n)=>`
     <div class="pi${sel===i?' sel':''}${p.done?' done':''} ripple-host" data-i="${i}" onclick="selectPlace(${i})">
-      <span class="pi-num${p.time==='19-21'?' t19':''}">${n+1}</span>
+      <span class="pi-num${timeCls(p.time)}">${n+1}</span>
       <div class="pi-body">
         <div class="pi-name${nameCls(p.name)}">${esc(p.name)}${p.note?`<span class="pi-note">${esc(p.note)}</span>`:''}</div>
         <div class="pi-addr">${timeBadge(p.time)}${esc(p.addr)}</div>
@@ -2056,6 +2067,11 @@ function popupHTML(k){
   const opts=mvList.map((_,j)=>`<option value="${j}"${j===k?' selected':''}>${j+1}</option>`).join('');
   return `<div class="mv-pop"><b>${k+1}. ${esc(p.name)}</b><div class="addr">${timeBadge(p.time)}${esc(p.addr||'')}</div>
     <label class="mv-num">番号を変える <select onchange="mvRenum(${k},+this.value)">${opts}</select> 番</label>
+    <div class="mv-tm">時間指定
+      <button type="button" class="${!isPreset(p.time)?'on':''}" onclick="mvSetTime(${k},'')">なし</button>
+      <button type="button" class="t18${p.time==='18-20'?' on':''}" onclick="mvSetTime(${k},'18-20')">18〜20時</button>
+      <button type="button" class="${p.time==='19-21'?'on':''}" onclick="mvSetTime(${k},'19-21')">19〜21時</button>
+    </div>
     <div class="mv-pop-btns">
       <button style="background:#1a6ed8" onclick="goMap('apple',mvList[${k}])">Apple</button>
       <button style="background:#ea4335" onclick="goMap('google',mvList[${k}])">Google</button>
@@ -2104,7 +2120,7 @@ function drawPins(){
   mvList.forEach((p,k)=>{
     const g=p.geo&&p.geo.q===cleanAddr(p.addr||p.name)?p.geo:null;
     if(!g){miss.push(p.name);mvMarks.push(null);return;}
-    const m=L.marker([g.lat,g.lon],{icon:L.divIcon({className:'',html:`<div class="mv-pin${p.time==='19-21'?' t19':''}">${k+1}</div>`,iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-15]})})
+    const m=L.marker([g.lat,g.lon],{icon:L.divIcon({className:'',html:`<div class="mv-pin${timeCls(p.time)}">${k+1}</div>`,iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-15]})})
       .bindPopup(popupHTML(k),{autoPanPaddingTopLeft:[10,60]})
       // ピンの上に、いつも名前だけの吹き出しを出す
       .bindTooltip(esc(p.name||''),{permanent:true,direction:'top',offset:[0,-14],className:'mv-name'})
@@ -2114,6 +2130,15 @@ function drawPins(){
   });
   document.getElementById('mvSub').textContent=pts.length+'か所'+(miss.length?'（見つからない：'+miss.join('、')+'）':'　ピンを押すと番号を変えたり地図アプリで開けます');
   return pts;
+}
+// 地図の吹き出しで時間指定を変える（なし・18-20・19-21）。ピンの色と一覧もすぐ変わる
+function mvSetTime(k,t){
+  const p=mvList[k];if(!p)return;
+  if(!t){if(isPreset(p.time))delete p.time;}else p.time=t;
+  save();render();
+  mvMap.closePopup();drawPins();
+  if(mvMarks[k])mvMarks[k].openPopup();
+  sAdd();toast(t?p.name+' を '+(t==='18-20'?'18時〜20時':'19時〜21時')+' にしました':p.name+' の時間指定を外しました');
 }
 // 地図で番号を変える：k 番目の場所を to 番目に動かす。一覧の順番も同じに入れかわる
 function mvRenum(k,to){
@@ -2281,7 +2306,9 @@ function editFromDetail(){
 }
 // 配達時間（備考）：18時〜20時（赤）／19時〜21時（緑）。もう一度押すと外れる
 let formTime='';
-const isPreset=t=>t==='19-21';
+const isPreset=t=>t==='18-20'||t==='19-21';
+// 番号の色分け用（18-20 は黄色、19-21 は青のまま）
+function timeCls(t){return t==='18-20'?' t18':t==='19-21'?' t19':'';}
 function pickTime(t){formTime=formTime===t?'':t;showTime();sCursor();}
 function showTime(){
   document.querySelectorAll('.tm-btn:not(.det-tm)').forEach(b=>b.classList.toggle('on',b.dataset.t===formTime));
@@ -2308,7 +2335,7 @@ function setDetTime(t){
   else{sCursor();toast('時間の指定を外しました');}
 }
 function timeBadge(t){
-  return t==='19-21'?'<span class="pi-time t19">19-21</span>':t?'<span class="pi-time tx">'+esc(t)+'</span>':'';
+  return t==='18-20'?'<span class="pi-time t18">18-20</span>':t==='19-21'?'<span class="pi-time t19">19-21</span>':t?'<span class="pi-time tx">'+esc(t)+'</span>':'';
 }
 /* ── 郵便番号から住所（近畿発の運賃表と同じデータ：japan-postal-code。頭3けたごとのファイルを読み込む） ──
    郵便番号を7けた入れると、「都道府県＋市区町村＋町名」を住所の欄に入れる。番地はそのあとに続けて入れる */
