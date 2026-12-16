@@ -375,6 +375,13 @@ body{position:fixed;inset:0;width:100%}
 /* 入力欄の部分：キーボードが出て画面が狭くなったら、ここだけスクロールする */
 .add-body{max-height:calc(var(--vvh,100vh) - 90px - env(safe-area-inset-top));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 /* 郵便番号から住所 */
+/* 一覧から名前を声で変える */
+.pi-mic{border:none;background:#fff1e6;border-radius:8px;width:34px;height:30px;font-size:16px;line-height:1;cursor:pointer;flex-shrink:0;margin-right:4px;padding:0}
+.pi-mic:active{background:#ffdcc2}
+.rn-addr{font-size:12px;color:var(--app-sub);padding:4px 0 2px;line-height:1.4}
+.rn-talk{width:100%;border:none;border-radius:12px;background:#e8790c;color:#fff;font-size:17px;font-weight:700;padding:13px;margin:6px 0 4px;cursor:pointer;font-family:inherit}
+.rn-talk.on{background:#d63b30;animation:rnPulse 1s infinite}
+@keyframes rnPulse{50%{opacity:.7}}
 /* まとめて登録 */
 .bk-img-btn{width:100%;border:none;border-radius:10px;background:#eef4ff;color:var(--app-blue);font-size:15px;font-weight:700;padding:11px;margin:4px 0 6px;cursor:pointer;font-family:inherit}
 .bk-msg{font-size:12px;color:var(--app-sub);padding:0 0 8px;line-height:1.5}
@@ -864,6 +871,26 @@ body{position:fixed;inset:0;width:100%}
   </div>
 </div>
 
+<!-- 一覧から場所の名前を声で変えるシート -->
+<div class="overlay top" id="renameForm">
+  <div class="add-sheet">
+    <div class="add-head">
+      <button class="ah-btn ripple-host" onclick="closeRename()">キャンセル</button>
+      <div class="add-title">名前を変える</div>
+      <button class="ah-btn ok ripple-host" onclick="saveRename()">保存</button>
+    </div>
+    <div class="add-body">
+    <div class="ff">
+      <label>場所の名前</label>
+      <div class="rn-addr" id="rnAddr"></div>
+      <input id="rnName" type="text" placeholder="場所の名前">
+      <button type="button" class="rn-talk ripple-host" id="rnTalk" onclick="rnToggle()">🎤 話す</button>
+      <div class="bk-msg" id="rnMsg"></div>
+    </div>
+    </div>
+  </div>
+</div>
+
 <!-- 画像（スクリーンショット）や貼り付けた文字から、住所をまとめて登録するシート -->
 <div class="overlay top" id="bulkForm">
   <div class="add-sheet">
@@ -1302,6 +1329,7 @@ function rowsHTML(list){
         <div class="pi-name${nameCls(p.name)}">${esc(p.name)}${p.note?`<span class="pi-note">${esc(p.note)}</span>`:''}</div>
         <div class="pi-addr">${timeBadge(p.time)}${esc(p.addr)}</div>
       </div>
+      <button class="pi-mic" type="button" aria-label="名前を声で変える" onclick="event.stopPropagation();openRename(${i})">🎤</button>
       <button class="pi-arr" type="button" onclick="event.stopPropagation();openDetail(${i})">詳細</button>
     </div>
   `).join('')+'</div>';
@@ -1464,6 +1492,78 @@ function addFolder(){
   saveFolders();saveOpen();render();
   closeFolderForm();sAdd();toast('📁 '+name+' を作りました');
 }
+/* ── 一覧から場所の名前を声で変える（🎤） ── */
+let rnIdx=-1,rnRec=null;
+const RnSR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function rnMsgSet(t,c){const el=document.getElementById('rnMsg');el.textContent=t;el.className='bk-msg'+(c?' '+c:'');}
+function openRename(i){
+  rnIdx=i;const p=places[i];
+  const inp=document.getElementById('rnName');
+  inp.value=p.name||'';
+  document.getElementById('rnAddr').textContent=p.addr||'';
+  document.getElementById('renameForm').classList.add('show');
+  sSelect();
+  if(RnSR){rnStart();}
+  else{
+    document.getElementById('rnTalk').style.display='none';
+    rnMsgSet('キーボードのマイク（🎤）を押して話してください。','');
+    inp.focus();inp.select();
+  }
+}
+function rnStop(){if(rnRec){try{rnRec.abort()}catch(_){}rnRec=null;}document.getElementById('rnTalk').classList.remove('on');document.getElementById('rnTalk').textContent='🎤 話す';}
+function rnToggle(){if(rnRec)rnStop();else rnStart();}
+function rnStart(){
+  const btn=document.getElementById('rnTalk');btn.style.display='';
+  const inp=document.getElementById('rnName');
+  let r;
+  try{r=new RnSR();}catch(_){rnFallback();return;}
+  rnRec=r;r.lang='ja-JP';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+  let got='';
+  r.onresult=e=>{
+    got='';for(let k=0;k<e.results.length;k++)got+=e.results[k][0].transcript;
+    got=got.replace(/[。、．.\s]+$/,'').trim();
+    if(got)inp.value=got;
+  };
+  r.onerror=e=>{
+    if(rnRec!==r)return;
+    rnStop();
+    if(e.error==='not-allowed'||e.error==='service-not-allowed')rnFallback();
+    else if(e.error==='no-speech')rnMsgSet('声が聞こえませんでした。もう一度「🎤 話す」を押してください。','ng');
+    else rnFallback();
+  };
+  r.onend=()=>{
+    if(rnRec!==r)return;
+    rnStop();
+    if(got){rnMsgSet('「'+got+'」でよければ「保存」を押してください。','ok');}
+    else if(!document.getElementById('rnMsg').textContent)rnMsgSet('声が聞こえませんでした。もう一度「🎤 話す」を押してください。','ng');
+  };
+  try{r.start();btn.classList.add('on');btn.textContent='● 聞いています…（押すと止まる）';rnMsgSet('新しい名前を話してください。','');}
+  catch(_){rnStop();rnFallback();}
+}
+function rnFallback(){
+  rnMsgSet('この画面では声の入力が使えませんでした。キーボードのマイク（🎤）を押して話してください。','ng');
+  const inp=document.getElementById('rnName');inp.focus();inp.select();
+}
+function closeRename(){
+  rnStop();rnMsgSet('','');
+  document.getElementById('renameForm').classList.remove('show');
+  document.activeElement&&document.activeElement.blur();
+  sClose();
+}
+document.getElementById('renameForm').addEventListener('click',function(e){if(e.target===this)closeRename();});
+document.getElementById('rnName').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)saveRename();});
+function saveRename(){
+  const name=document.getElementById('rnName').value.trim();
+  if(!name){sErr();toast('名前を入れてください');return;}
+  const p=places[rnIdx];if(!p){closeRename();return;}
+  p.name=name;
+  save();render();
+  rnStop();rnMsgSet('','');
+  document.getElementById('renameForm').classList.remove('show');
+  document.activeElement&&document.activeElement.blur();
+  sAdd();toast(name+' に変えました');
+}
+
 /* ── 画像・貼り付けた文字から住所をまとめて登録 ── */
 function bulkDefaultName(){
   const d=new Date();
@@ -2118,6 +2218,7 @@ swipeToClose('#pickerModal .sheet',closePicker);
 swipeToClose('#formCard .add-sheet',()=>toggleForm(),true);
 swipeToClose('#folderForm .add-sheet',closeFolderForm,true);
 swipeToClose('#bulkForm .add-sheet',closeBulk,true);
+swipeToClose('#renameForm .add-sheet',closeRename,true);
 // キーボードが出ているときの見えている画面の高さ（入力欄の部分の高さに使う）
 (function(){
   const set=()=>document.documentElement.style.setProperty('--vvh',(window.visualViewport?visualViewport.height:innerHeight)+'px');
