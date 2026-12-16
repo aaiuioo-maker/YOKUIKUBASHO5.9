@@ -2022,17 +2022,33 @@ try{
   if(!localStorage.getItem('map_base_osm1')){localStorage.setItem('map_base','osm');localStorage.setItem('map_base_osm1','1');}
   const k=localStorage.getItem('map_base');if(MV_BASES[k])mvBaseKey=k;
 }catch(_){}
+// 地図の種類ごとの層は一度作ったら残しておき、見せる・かくすだけで切り替える（読み直さないので速い）。
+//   地図を開いて少したったら、ほかの種類も見えないまま裏で読み込んでおく
+const mvLayers={};
+let mvPreT=null;
+function mvEnsure(k){
+  if(mvLayers[k])return mvLayers[k];
+  const b=MV_BASES[k];
+  // native：その地図が持っているいちばん細かい段。それより近づいたときは引きのばして見せる
+  // keepBuffer：画面の外も少し多めに読んでおく。updateWhenIdle:false：動かしている間も読み込む
+  const l=L.tileLayer(b.url,{maxZoom:19,maxNativeZoom:b.native||b.maxZoom,keepBuffer:4,updateWhenIdle:false,opacity:0});
+  l.addTo(mvMap);l.bringToBack();
+  mvLayers[k]=l;
+  return l;
+}
 function setBase(k){
   if(!MV_BASES[k])return;
   mvBaseKey=k;
   try{localStorage.setItem('map_base',k)}catch(_){}
   document.querySelectorAll('.mv-tab').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
   if(!mvMap)return;
-  if(mvBaseLayer)mvBaseLayer.remove();
-  const b=MV_BASES[k];
-  // native：その地図が持っているいちばん細かい段。それより近づいたときは引きのばして見せる
-  mvBaseLayer=L.tileLayer(b.url,{maxZoom:b.maxZoom,maxNativeZoom:b.native||b.maxZoom,attribution:b.attr}).addTo(mvMap);
-  mvBaseLayer.bringToBack();
+  const l=mvEnsure(k);
+  Object.entries(mvLayers).forEach(([kk,x])=>{x.setOpacity(kk===k?1:0);x.setZIndex(kk===k?2:1);});
+  // 下の出典の文字は、見えている地図のものだけにする
+  const ac=mvMap.attributionControl;
+  if(ac){Object.keys(MV_BASES).forEach(kk=>ac.removeAttribution(MV_BASES[kk].attr));ac.addAttribution(MV_BASES[k].attr);}
+  mvBaseLayer=l;
+  if(!mvPreT)mvPreT=setTimeout(()=>Object.keys(MV_BASES).forEach(mvEnsure),1500);
 }
 // 住所から位置を探す（国土地理院）。一度探した位置は場所に覚えておく
 // 郵便番号（〒600-8216 など）や「日本、」は位置探しのじゃまになるので外す
