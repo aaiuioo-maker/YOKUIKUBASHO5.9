@@ -285,6 +285,9 @@ body{position:fixed;inset:0;width:100%}
 .mv-pin{width:30px;height:30px;border-radius:50%;background:var(--app-blue);color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;box-shadow:0 2px 6px rgba(0,0,0,.35)}
 /* 配達時間を指定した場所のピン：18-20 はオレンジ、19-21 は緑（指定なしは青のまま） */
 .mv-pin.t19{background:#e02020}
+/* ピンの上の名前の吹き出し（いつも出ている） */
+.leaflet-tooltip.mv-name{background:#fff;color:#222;border:1.5px solid var(--app-blue);border-radius:8px;padding:2px 7px;font-size:12px;font-weight:700;font-family:inherit;box-shadow:0 1px 4px rgba(0,0,0,.25);white-space:nowrap;max-width:9em;overflow:hidden;text-overflow:ellipsis}
+.leaflet-tooltip-top.mv-name:before{border-top-color:var(--app-blue)}
 /* ピンの吹き出しの「番号を変える」 */
 .mv-num{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-size:12px;color:#444}
 .mv-num select{font-size:15px;font-family:inherit;padding:4px 6px;border:1.5px solid #c4c4cc;border-radius:8px;background:#fff}
@@ -2096,7 +2099,10 @@ function drawPins(){
     const g=p.geo&&p.geo.q===cleanAddr(p.addr||p.name)?p.geo:null;
     if(!g){miss.push(p.name);mvMarks.push(null);return;}
     const m=L.marker([g.lat,g.lon],{icon:L.divIcon({className:'',html:`<div class="mv-pin${p.time==='19-21'?' t19':''}">${k+1}</div>`,iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-15]})})
-      .bindPopup(popupHTML(k),{autoPanPaddingTopLeft:[10,60]}).addTo(mvLayer);
+      .bindPopup(popupHTML(k),{autoPanPaddingTopLeft:[10,60]})
+      // ピンの上に、いつも名前だけの吹き出しを出す
+      .bindTooltip(esc(p.name||''),{permanent:true,direction:'top',offset:[0,-14],className:'mv-name'})
+      .addTo(mvLayer);
     mvMarks.push(m);
     pts.push([g.lat,g.lon]);
   });
