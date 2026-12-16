@@ -261,12 +261,13 @@ body{position:fixed;inset:0;width:100%}
 .fd-body .place-list{margin-bottom:8px}
 .fd-body .empty-card{padding:16px;margin-bottom:8px}
 .fd-acts{display:flex;gap:8px}
-.fd-tools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+.fd-tools{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:8px}
 .fd-maprow{margin-bottom:8px}
 .fd-maprow .map-grid{margin-bottom:4px}
 .fd-tool{border:none;border-radius:12px;padding:11px 2px;font-size:12.5px;font-weight:600;font-family:inherit;cursor:pointer;background:#eef4ff;color:var(--app-blue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fd-tool.route{background:#fef0ee;color:#d93025}
 .fd-tool.apple{background:#eaf3fc;color:#1a7fd4}
+.fd-tool.map{grid-column:1/-1;padding:15px 8px;font-size:17px;font-weight:700;background:var(--app-blue);color:#fff;box-shadow:0 3px 10px rgba(26,115,232,.35)}
 /* 開いている（選んでいる）フォルダは色を変える */
 .fd.open{border-color:#f0c64a;box-shadow:0 0 0 1.5px #f0c64a}
 .fd.open .fd-head{background:#fff6d6}
@@ -1383,7 +1384,7 @@ function render(){
       <div class="fd-body">
         ${open&&items.length?mapRowHTML():''}
         ${items.length?`<div class="fd-tools">
-          <button class="fd-tool ripple-host" onclick="openFolderMap(${fi})">🗺️ 地図で見る</button>
+          <button class="fd-tool map ripple-host" onclick="openFolderMap(${fi})">🗺️ 地図で見る</button>
           <button class="fd-tool apple ripple-host" onclick="routeFolder(${fi},'apple')">Appleルート</button>
           <button class="fd-tool route ripple-host" onclick="routeFolder(${fi},'google')">Googleルート</button>
         </div>`+rowsHTML(items):'<div class="empty-card">まだ場所が入っていません</div>'}
