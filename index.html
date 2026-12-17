@@ -393,6 +393,15 @@ body{position:fixed;inset:0;width:100%}
 /* 入力欄の部分：キーボードが出て画面が狭くなったら、ここだけスクロールする */
 .add-body{max-height:calc(var(--vvh,100vh) - 90px - env(safe-area-inset-top));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 /* 郵便番号から住所 */
+/* 定時集荷の区 */
+.ku-pick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:4px 0 8px}
+.ku-pick.small{grid-template-columns:repeat(7,1fr);gap:4px;padding:0}
+.ku-btn{border:1.5px solid #9fb6dd;background:#fff;color:#1a4fa0;border-radius:9px;padding:8px 2px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;line-height:1.15}
+.ku-btn small{display:block;font-size:10px;font-weight:600;color:#888}
+.ku-btn.on{background:#1a4fa0;border-color:#1a4fa0;color:#fff}
+.ku-btn.on small{color:#cfe0ff}
+.ku-pick.small .ku-btn{padding:6px 0;font-size:14px}
+.pi-time.ku{background:#1a4fa0}
 /* 一覧から名前を声で変える */
 .pi-mic{border:none;background:#fff1e6;border-radius:8px;width:34px;height:30px;font-size:16px;line-height:1;cursor:pointer;flex-shrink:0;margin-right:4px;padding:0}
 .pi-mic:active{background:#ffdcc2}
@@ -886,6 +895,11 @@ body{position:fixed;inset:0;width:100%}
       <label>フォルダの名前</label>
       <input id="fdName" type="text" placeholder="例：月曜の集荷ルート">
     </div>
+    <div class="ff">
+      <label>定時集荷の場所を入れる（今日走る区を押す。いくつでも選べます）</label>
+      <div class="ku-pick" id="fdKu"></div>
+      <div class="bk-msg" id="fdKuMsg"></div>
+    </div>
     </div>
   </div>
 </div>
@@ -1013,6 +1027,10 @@ body{position:fixed;inset:0;width:100%}
             <input id="dTime" type="text" class="det-tm-in" placeholder="備考を書く" onchange="typeDetTime(this.value)" style="margin-top:0">
           </div>
         </div>
+      </div>
+      <div class="det-row" style="align-items:center">
+        <div class="det-key" style="padding-top:0">定時集荷</div>
+        <div class="det-val"><div class="ku-pick small" id="detKu"></div></div>
       </div>
       <div class="det-row" id="detNoteRow">
         <div class="det-key">メモ</div>
@@ -1348,7 +1366,7 @@ function rowsHTML(list){
       <span class="pi-num${timeCls(p.time)}">${n+1}</span>
       <div class="pi-body">
         <div class="pi-name${nameCls(p.name)}">${esc(p.name)}${p.note?`<span class="pi-note">${esc(p.note)}</span>`:''}</div>
-        <div class="pi-addr">${timeBadge(p.time)}${esc(p.addr)}</div>
+        <div class="pi-addr">${p.ku?`<span class="pi-time ku">${+p.ku}区</span>`:''}${timeBadge(p.time)}${esc(p.addr)}</div>
       </div>
       <button class="pi-mic" type="button" aria-label="名前を声で変える" onclick="event.stopPropagation();openRename(${i})">🎤</button>
       <button class="pi-arr" type="button" onclick="event.stopPropagation();openDetail(${i})">詳細</button>
@@ -1495,6 +1513,7 @@ function fitOpenList(){
 window.addEventListener('resize',()=>fitOpenList());
 function openFolderForm(){
   document.getElementById('fdName').value='';
+  fdKuSel=[];fdKuDraw();
   document.getElementById('folderForm').classList.add('show');
   document.getElementById('fdName').focus();
   sSelect();
@@ -1507,12 +1526,63 @@ function closeFolderForm(){
 document.getElementById('folderForm').addEventListener('click',function(e){if(e.target===this)closeFolderForm();});
 document.getElementById('fdName').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)addFolder();});
 function addFolder(){
-  const name=document.getElementById('fdName').value.trim();
+  let name=document.getElementById('fdName').value.trim();
+  // 名前が空でも区を選んでいれば「1区・3区 12/17」のように自動で付ける
+  if(!name&&fdKuSel.length){const d=new Date();name=fdKuSel.map(n=>n+'区').join('・')+' '+(d.getMonth()+1)+'/'+d.getDate();}
   if(!name){sErr();toast('フォルダの名前を入力してください');return;}
   const id='f'+Date.now().toString(36);
   folders.push({id,name});openFolders=[id];sel=-1;
-  saveFolders();saveOpen();render();
-  closeFolderForm();sAdd();toast('📁 '+name+' を作りました');
+  const n=kuCopyInto(id,fdKuSel);
+  save();saveFolders();saveOpen();render();
+  closeFolderForm();sAdd();toast('📁 '+name+' を作りました'+(fdKuSel.length?'（定時集荷 '+n+' 件）':''));
+}
+/* ── 定時集荷の区（1〜7区） ──
+   場所の詳細で「定時集荷」の区を付けておく（p.ku）。フォルダを作るときに区を選ぶと、
+   その区の場所をコピーして新しいフォルダに入れる（もとの場所はそのまま。コピーには区を付けず、kuFrom に区を覚える） */
+const KU_MAX=7;
+let fdKuSel=[];
+function kuMasters(n){return places.filter(p=>+p.ku===n&&!(p.folder&&folders.some(f=>f.id===p.folder&&f.trashed)));}
+function fdKuDraw(){
+  let h='';
+  for(let n=1;n<=KU_MAX;n++){
+    const c=kuMasters(n).length;
+    h+=`<button type="button" class="ku-btn${fdKuSel.includes(n)?' on':''}" onclick="fdKuToggle(${n})">${n}区<small>${c}件</small></button>`;
+  }
+  document.getElementById('fdKu').innerHTML=h;
+  const tot=fdKuSel.reduce((a,n)=>a+kuMasters(n).length,0);
+  document.getElementById('fdKuMsg').textContent=fdKuSel.length?fdKuSel.map(n=>n+'区').join('・')+' の場所 '+tot+' 件を、このフォルダにコピーして入れます':'区を付けた場所は、場所の「詳細」で設定できます';
+}
+function fdKuToggle(n){
+  const i=fdKuSel.indexOf(n);
+  if(i>=0)fdKuSel.splice(i,1);else{fdKuSel.push(n);fdKuSel.sort((a,b)=>a-b);}
+  fdKuDraw();sCursor();
+}
+// 選んだ区の場所をフォルダにコピーする（同じ住所が2つ入らないようにする）。入れた件数を返す
+function kuCopyInto(fid,list){
+  const have=new Set(places.filter(p=>p.folder===fid).map(p=>(p.addr||'').replace(/[\s　]+/g,'')));
+  let n=0;
+  list.forEach(k=>kuMasters(k).forEach(m=>{
+    const key=(m.addr||'').replace(/[\s　]+/g,'');
+    if(have.has(key))return;have.add(key);
+    const q=JSON.parse(JSON.stringify(m));
+    delete q.ku;delete q.done;q.folder=fid;q.kuFrom=k;
+    places.push(q);n++;
+  }));
+  return n;
+}
+// 詳細画面の「定時集荷」：押すとその区になる（もう一度押すと外れる）
+function showDetKu(){
+  const p=places[detIdx];
+  let h='';
+  for(let n=1;n<=KU_MAX;n++)h+=`<button type="button" class="ku-btn${p&&+p.ku===n?' on':''}" onclick="setDetKu(${n})">${n}</button>`;
+  document.getElementById('detKu').innerHTML=h;
+}
+function setDetKu(n){
+  const p=places[detIdx];if(!p)return;
+  if(+p.ku===n)delete p.ku;else p.ku=n;
+  save();render();showDetKu();
+  if(p.ku){sAdd();toast(p.name+' を 定時集荷 '+n+'区 にしました');}
+  else{sCursor();toast(p.name+' の区を外しました');}
 }
 /* ── 一覧から場所の名前を声で変える（🎤） ── */
 let rnIdx=-1,rnRec=null;
@@ -1927,7 +1997,7 @@ function openDetail(i){
   const nv=document.getElementById('detNote');
   if(p.note){nv.textContent=p.note;nr.style.display='flex';}
   else{nr.style.display='none';}
-  showDetTime();
+  showDetTime();showDetKu();
   const ds=document.getElementById('detFolder');
   ds.innerHTML=folderOptions();ds.value=folderOf(p);
   const dc=document.getElementById('detCopy');
