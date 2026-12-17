@@ -927,10 +927,11 @@ body{position:fixed;inset:0;width:100%}
       <div class="bk-msg" id="bkCnt"></div>
     </div>
     <div class="ff">
-      <label>③ 作るフォルダの名前</label>
-      <input id="bkFolder" type="text" placeholder="フォルダの名前">
+      <label>③ 入れる先</label>
+      <select id="bkTo" onchange="bulkToChange()"></select>
+      <input id="bkFolder" type="text" placeholder="新しいフォルダの名前">
     </div>
-    <div class="bk-msg" style="padding:8px 14px 12px">場所の名前は、上から順に 001、002、003… になります。</div>
+    <div class="bk-msg" id="bkNumMsg" style="padding:8px 14px 12px">場所の名前は、上から順に 001、002、003… になります。</div>
     </div>
   </div>
 </div>
@@ -1390,6 +1391,7 @@ function render(){
         </div>`+rowsHTML(items):'<div class="empty-card">まだ場所が入っていません</div>'}
         <div class="fd-acts">
           <button class="add-btn ripple-host" onclick="toggleForm(folders[${fi}].id)">＋ 追加</button>
+          <button class="fd-clr ripple-host" onclick="openBulk(folders[${fi}].id)">📷 画像から</button>
           ${items.some(([p])=>p.done)?`<button class="fd-clr ripple-host" onclick="clearDone(${fi})">✓を外す</button>`:''}
           <button class="fd-clr ripple-host" onclick="hideFolder(${fi})">しまう</button>
           <button class="fd-del ripple-host" onclick="trashFolder(${fi})">ゴミ箱</button>
@@ -1587,9 +1589,14 @@ function bulkDefaultName(){
   if(!folders.some(f=>f.name===base))return base;
   for(let i=2;;i++){if(!folders.some(f=>f.name===base+' ('+i+')'))return base+' ('+i+')';}
 }
-function openBulk(){
+// fid を渡すと、そのフォルダに足す形で開く（フォルダの「📷 画像から」ボタン）
+function openBulk(fid){
   document.getElementById('bkText').value='';
   document.getElementById('bkFolder').value=bulkDefaultName();
+  const to=document.getElementById('bkTo');
+  to.innerHTML='<option value="">📁 新しいフォルダを作る</option>'+folders.filter(f=>!f.hidden&&!f.trashed).map(f=>`<option value="${esc(f.id)}">📁 ${esc(f.name)} に足す</option>`).join('');
+  to.value=fid&&folders.some(f=>f.id===fid)?fid:'';
+  bulkToChange();
   bulkMsg('画像の文字を読み取って、下に住所を並べます。iPhone の「テキスト認識」でコピーした文字を、下の欄に貼り付けてもかまいません（こちらのほうが正確です）。','');
   bulkCount();
   document.getElementById('bulkForm').classList.add('show');
@@ -1601,6 +1608,21 @@ function closeBulk(){
   sClose();
 }
 document.getElementById('bulkForm').addEventListener('click',function(e){if(e.target===this)closeBulk();});
+// 今あるフォルダに足すときは、名前の番号をそのフォルダのいちばん大きい番号の次から続ける
+function bulkStartNum(fid){
+  let mx=0,cnt=0;
+  places.forEach(p=>{if(p.folder===fid){cnt++;if(/^[0-9]+$/.test(p.name||''))mx=Math.max(mx,+p.name);}});
+  return Math.max(mx,mx?0:cnt)+1;
+}
+function bulkToChange(){
+  const fid=document.getElementById('bkTo').value;
+  document.getElementById('bkFolder').style.display=fid?'none':'';
+  const n=fid?bulkStartNum(fid):1;
+  const f=s=>String(s).padStart(3,'0');
+  document.getElementById('bkNumMsg').textContent=fid
+    ?'このフォルダの続きに足します。場所の名前は '+f(n)+'、'+f(n+1)+'… になります（同じ住所がもう入っていれば、とばします）。'
+    :'場所の名前は、上から順に 001、002、003… になります。';
+}
 function bulkMsg(t,c){const el=document.getElementById('bkMsg');el.textContent=t;el.className='bk-msg'+(c?' '+c:'');}
 // 文字の並びから住所だけを取り出す（2行に分かれた住所はつなげる・「地図」などのボタンの文字は外す）
 function parseAddrs(text){
@@ -1687,16 +1709,28 @@ async function bulkImage(e){
 function bulkAdd(){
   const list=parseAddrs(document.getElementById('bkText').value);
   if(!list.length){sErr();toast('住所がありません');return;}
-  const name=document.getElementById('bkFolder').value.trim()||bulkDefaultName();
-  const id='f'+Date.now().toString(36);
-  folders.push({id,name});
-  const w=Math.max(3,String(list.length).length);
-  list.forEach((addr,i)=>places.push({name:String(i+1).padStart(w,'0'),addr,note:'',folder:id}));
+  const toId=document.getElementById('bkTo').value;
+  const toF=toId&&folders.find(f=>f.id===toId);
+  let id,name,start=1,add=list;
+  if(toF){
+    // 今あるフォルダに足す：同じ住所はとばし、番号は続きから
+    id=toF.id;name=toF.name;start=bulkStartNum(id);
+    const have=new Set(places.filter(p=>p.folder===id).map(p=>(p.addr||'').replace(/[\s　]+/g,'')));
+    add=list.filter(a=>!have.has(a.replace(/[\s　]+/g,'')));
+    if(!add.length){sErr();toast('どの住所も、もうこのフォルダに入っています');return;}
+  }else{
+    name=document.getElementById('bkFolder').value.trim()||bulkDefaultName();
+    id='f'+Date.now().toString(36);
+    folders.push({id,name});
+  }
+  const w=Math.max(3,String(start+add.length-1).length);
+  add.forEach((addr,i)=>places.push({name:String(start+i).padStart(w,'0'),addr,note:'',folder:id}));
   openFolders=[id];sel=-1;
   save();saveFolders();saveOpen();render();
   document.getElementById('bulkForm').classList.remove('show');
   document.activeElement&&document.activeElement.blur();
-  sAdd();toast('📁 '+name+' に '+list.length+' 件を登録しました');
+  const skip=list.length-add.length;
+  sAdd();toast('📁 '+name+' に '+add.length+' 件を'+(toF?'足しました':'登録しました')+(skip?'（同じ住所 '+skip+' 件はとばしました）':''));
 }
 
 let confirmFn=null;
