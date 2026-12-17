@@ -1328,6 +1328,7 @@ function pickIcon(ic){
   }
   else if(detIdx>=0){
     if(ic)places[detIdx].icon=ic;else delete places[detIdx].icon;
+    kuSync(places[detIdx]);
     save();render();
     document.getElementById('detIcon').innerHTML=iconHTML(emoji(places[detIdx]));
   }
@@ -1570,6 +1571,18 @@ function kuCopyInto(fid,list){
   }));
   return n;
 }
+// フォルダに呼び出したコピー（kuFrom がある場所）で直したことは、もとの場所（その区の場所）にも覚えておく。
+//   次の日にまた呼び出したとき、直したピンの位置・備考・名前・アイコンがそのまま出る
+//   key：もとの場所を探す住所（住所を書きかえたときは、書きかえる前の住所を渡す）
+function kuSync(p,key){
+  if(!p||!p.kuFrom)return;
+  const nk=a=>(a||'').replace(/[\s　]+/g,'');
+  const m=places.find(x=>x!==p&&+x.ku===+p.kuFrom&&nk(x.addr)===nk(key===undefined?p.addr:key));
+  if(!m)return;
+  ['name','addr','time','note','icon','geo'].forEach(f=>{
+    if(p[f]===undefined||p[f]===''){delete m[f];}else m[f]=JSON.parse(JSON.stringify(p[f]));
+  });
+}
 // 詳細画面の「定時集荷」：押すとその区になる（もう一度押すと外れる）
 function showDetKu(){
   const p=places[detIdx];
@@ -1649,6 +1662,7 @@ function saveRename(){
   if(!name){sErr();toast('名前を入れてください');return;}
   const p=places[rnIdx];if(!p){closeRename();return;}
   p.name=name;
+  kuSync(p);
   save();render();
   rnStop();rnMsgSet('','');
   document.getElementById('renameForm').classList.remove('show');
@@ -2281,6 +2295,7 @@ function mvFixStart(k){
   m.once('dragend',()=>{
     const ll=m.getLatLng();
     p.geo={q:cleanAddr(p.addr||p.name),lat:ll.lat,lon:ll.lng,manual:true};
+    kuSync(p);
     m.dragging.disable();
     if(el)el.classList.remove('mv-moving');
     save();drawPins();
@@ -2293,6 +2308,7 @@ async function mvFixReset(k){
   delete p.geo;
   mvMap.closePopup();
   try{await geocode(p);}catch(_){}
+  kuSync(p);
   save();drawPins();
   sCursor();toast(p.name+' を住所の位置にもどしました');
 }
@@ -2300,6 +2316,7 @@ async function mvFixReset(k){
 function mvSetTime(k,t){
   const p=mvList[k];if(!p)return;
   if(!t){if(isPreset(p.time))delete p.time;}else p.time=t;
+  kuSync(p);
   save();render();
   mvMap.closePopup();drawPins();
   if(mvMarks[k])mvMarks[k].openPopup();
@@ -2490,11 +2507,13 @@ function showDetTime(){
 function typeDetTime(v){
   const p=places[detIdx];if(!p)return;v=v.trim();
   if(v)p.time=v;else delete p.time;
+  kuSync(p);
   save();render();showDetTime();toast(v?v+' にしました':'時間の指定を外しました');
 }
 function setDetTime(t){
   const p=places[detIdx];if(!p)return;
   if(p.time===t)delete p.time;else p.time=t;
+  kuSync(p);
   save();render();showDetTime();
   if(p.time){sAdd();toast((t==='18-20'?'18時〜20時':t==='19-21'?'19時〜21時':t)+' にしました');}
   else{sCursor();toast('時間の指定を外しました');}
@@ -2563,10 +2582,12 @@ function addPlace(){
   if(editIdx>=0){
     // 編集：名前・住所・入れ先・アイコンを書き換える（住所が変われば地図の位置は探し直す）
     const p=places[editIdx];
+    const oldAddr=p.addr;
     p.name=name;p.addr=addr;
     if(formTime)p.time=formTime;else delete p.time;
     if(fid)p.folder=fid;else delete p.folder;
     if(formIcon)p.icon=formIcon;else delete p.icon;
+    kuSync(p,oldAddr);
     sel=editIdx;save();render();
     toggleForm();sAdd();toast(name+' を保存しました');
     return;
