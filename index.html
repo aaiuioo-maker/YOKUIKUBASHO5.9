@@ -402,6 +402,18 @@ body{position:fixed;inset:0;width:100%}
 .ku-btn.on small{color:#cfe0ff}
 .ku-pick.small .ku-btn{padding:6px 0;font-size:14px}
 .pi-time.ku{background:#1a4fa0}
+.pi-time.zui{background:#e8790c}
+.ku-pick.zui .ku-btn{border-color:#f0b57a;color:#b85a00}
+.ku-pick.zui .ku-btn.on{background:#e8790c;border-color:#e8790c;color:#fff}
+.fd-clr.zui{background:#fff1e3;color:#b85a00}
+.zui-ku{font-size:12px;font-weight:700;color:#b85a00;padding:12px 14px 4px}
+.zui-row{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:.5px solid var(--app-border);cursor:pointer}
+.zui-row input{width:22px;height:22px;flex-shrink:0;accent-color:#e8790c}
+.zui-row span{flex:1;min-width:0}
+.zui-row b{display:block;font-size:14px}
+.zui-row small{display:block;font-size:11px;color:#777;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zui-row em{font-style:normal;font-size:11px;color:#999;flex-shrink:0}
+.zui-row.in{opacity:.6}
 /* 一覧から名前を声で変える */
 .pi-mic{border:none;background:#fff1e6;border-radius:8px;width:34px;height:30px;font-size:16px;line-height:1;cursor:pointer;flex-shrink:0;margin-right:4px;padding:0}
 .pi-mic:active{background:#ffdcc2}
@@ -904,6 +916,21 @@ body{position:fixed;inset:0;width:100%}
   </div>
 </div>
 
+<!-- 随時集荷を選んで入れるシート -->
+<div class="overlay top" id="zuiForm">
+  <div class="add-sheet">
+    <div class="add-head">
+      <button class="ah-btn ripple-host" onclick="closeZui()">キャンセル</button>
+      <div class="add-title" id="zuiTitle">随時集荷を入れる</div>
+      <button class="ah-btn ok ripple-host" onclick="zuiAdd()">入れる</button>
+    </div>
+    <div class="add-body">
+      <div class="bk-msg" id="zuiCnt" style="padding:8px 14px 0"></div>
+      <div id="zuiList"></div>
+    </div>
+  </div>
+</div>
+
 <!-- 一覧から場所の名前を声で変えるシート -->
 <div class="overlay top" id="renameForm">
   <div class="add-sheet">
@@ -1031,6 +1058,10 @@ body{position:fixed;inset:0;width:100%}
       <div class="det-row" style="align-items:center">
         <div class="det-key" style="padding-top:0">定時集荷</div>
         <div class="det-val"><div class="ku-pick small" id="detKu"></div></div>
+      </div>
+      <div class="det-row" style="align-items:center">
+        <div class="det-key" style="padding-top:0">随時集荷</div>
+        <div class="det-val"><div class="ku-pick small zui" id="detZui"></div></div>
       </div>
       <div class="det-row" id="detNoteRow">
         <div class="det-key">メモ</div>
@@ -1367,7 +1398,7 @@ function rowsHTML(list){
       <span class="pi-num${timeCls(p.time)}">${n+1}</span>
       <div class="pi-body">
         <div class="pi-name${nameCls(p.name)}">${esc(p.name)}${p.note?`<span class="pi-note">${esc(p.note)}</span>`:''}</div>
-        <div class="pi-addr">${p.ku?`<span class="pi-time ku">${+p.ku}区</span>`:''}${timeBadge(p.time)}${esc(p.addr)}</div>
+        <div class="pi-addr">${p.ku?`<span class="pi-time ku">${+p.ku}区</span>`:''}${p.zui?`<span class="pi-time zui">随${+p.zui}</span>`:''}${timeBadge(p.time)}${esc(p.addr)}</div>
       </div>
       <button class="pi-mic" type="button" aria-label="名前を声で変える" onclick="event.stopPropagation();openRename(${i})">🎤</button>
       <button class="pi-arr" type="button" onclick="event.stopPropagation();openDetail(${i})">詳細</button>
@@ -1415,6 +1446,7 @@ function render(){
         <div class="fd-acts">
           <button class="add-btn ripple-host" onclick="toggleForm(folders[${fi}].id)">＋ 追加</button>
           <button class="fd-clr ripple-host" onclick="openBulk(folders[${fi}].id)">📷 画像から</button>
+          ${zuiBtn(fi)}
           ${items.some(([p])=>p.done)?`<button class="fd-clr ripple-host" onclick="clearDone(${fi})">✓を外す</button>`:''}
           <button class="fd-clr ripple-host" onclick="hideFolder(${fi})">しまう</button>
           <button class="fd-del ripple-host" onclick="trashFolder(${fi})">ゴミ箱</button>
@@ -1532,7 +1564,8 @@ function addFolder(){
   if(!name&&fdKuSel.length){const d=new Date();name=fdKuSel.map(n=>n+'区').join('・')+' '+(d.getMonth()+1)+'/'+d.getDate();}
   if(!name){sErr();toast('フォルダの名前を入力してください');return;}
   const id='f'+Date.now().toString(36);
-  folders.push({id,name});openFolders=[id];sel=-1;
+  const nf={id,name};if(fdKuSel.length)nf.ku=fdKuSel.slice();
+  folders.push(nf);openFolders=[id];sel=-1;
   const n=kuCopyInto(id,fdKuSel);
   save();saveFolders();saveOpen();render();
   closeFolderForm();sAdd();toast('📁 '+name+' を作りました'+(fdKuSel.length?'（定時集荷 '+n+' 件）':''));
@@ -1566,7 +1599,7 @@ function kuCopyInto(fid,list){
     const key=(m.addr||'').replace(/[\s　]+/g,'');
     if(have.has(key))return;have.add(key);
     const q=JSON.parse(JSON.stringify(m));
-    delete q.ku;delete q.done;q.folder=fid;q.kuFrom=k;
+    delete q.ku;delete q.zui;delete q.done;q.folder=fid;q.kuFrom=k;
     places.push(q);n++;
   }));
   return n;
@@ -1575,9 +1608,10 @@ function kuCopyInto(fid,list){
 //   次の日にまた呼び出したとき、直したピンの位置・備考・名前・アイコンがそのまま出る
 //   key：もとの場所を探す住所（住所を書きかえたときは、書きかえる前の住所を渡す）
 function kuSync(p,key){
-  if(!p||!p.kuFrom)return;
+  if(!p||!(p.kuFrom||p.zuiFrom))return;
   const nk=a=>(a||'').replace(/[\s　]+/g,'');
-  const m=places.find(x=>x!==p&&+x.ku===+p.kuFrom&&nk(x.addr)===nk(key===undefined?p.addr:key));
+  const k=nk(key===undefined?p.addr:key);
+  const m=places.find(x=>x!==p&&nk(x.addr)===k&&(p.kuFrom?+x.ku===+p.kuFrom:+x.zui===+p.zuiFrom));
   if(!m)return;
   ['name','addr','time','note','icon','geo'].forEach(f=>{
     if(p[f]===undefined||p[f]===''){delete m[f];}else m[f]=JSON.parse(JSON.stringify(p[f]));
@@ -1589,6 +1623,68 @@ function showDetKu(){
   let h='';
   for(let n=1;n<=KU_MAX;n++)h+=`<button type="button" class="ku-btn${p&&+p.ku===n?' on':''}" onclick="setDetKu(${n})">${n}</button>`;
   document.getElementById('detKu').innerHTML=h;
+  let z='';
+  for(let n=1;n<=KU_MAX;n++)z+=`<button type="button" class="ku-btn${p&&+p.zui===n?' on':''}" onclick="setDetZui(${n})">${n}</button>`;
+  document.getElementById('detZui').innerHTML=z;
+}
+// 詳細画面の「随時集荷」：よく出る随時集荷の場所に区を付けておく（p.zui）。区のフォルダの「🔔 随時」から選んで入れられる
+function setDetZui(n){
+  const p=places[detIdx];if(!p)return;
+  if(+p.zui===n)delete p.zui;else p.zui=n;
+  save();render();showDetKu();
+  if(p.zui){sAdd();toast(p.name+' を 随時集荷 '+n+'区 にしました');}
+  else{sCursor();toast(p.name+' の随時の区を外しました');}
+}
+/* ── 随時集荷を選んで呼び出す ──
+   区で作ったフォルダ（f.ku）なら、その区の随時集荷の場所を一覧にして、押したものだけをコピーして入れる */
+let zuiFi=-1,zuiSel=new Set();
+function zuiMasters(n){return places.filter(p=>+p.zui===n&&!(p.folder&&folders.some(f=>f.id===p.folder&&f.trashed)));}
+function zuiKus(fi){
+  const f=folders[fi];
+  const ks=f&&Array.isArray(f.ku)&&f.ku.length?f.ku:[1,2,3,4,5,6,7];
+  return ks.filter(n=>zuiMasters(n).length);
+}
+function zuiBtn(fi){return zuiKus(fi).length?`<button class="fd-clr zui ripple-host" onclick="openZui(${fi})">🔔 随時</button>`:'';}
+function openZui(fi){
+  zuiFi=fi;zuiSel=new Set();
+  zuiDraw();
+  document.getElementById('zuiForm').classList.add('show');
+  sSelect();
+}
+function zuiDraw(){
+  const f=folders[zuiFi];if(!f)return;
+  const nk=a=>(a||'').replace(/[\s　]+/g,'');
+  const have=new Set(places.filter(p=>p.folder===f.id).map(p=>nk(p.addr)));
+  let h='';
+  zuiKus(zuiFi).forEach(n=>{
+    h+=`<div class="zui-ku">随時集荷 ${n}区</div>`;
+    zuiMasters(n).forEach(m=>{
+      const i=places.indexOf(m),inn=have.has(nk(m.addr));
+      h+=`<label class="zui-row${inn?' in':''}"><input type="checkbox" ${inn?'checked disabled':(zuiSel.has(i)?'checked':'')} onchange="zuiPick(${i},this.checked)">
+        <span><b>${esc(m.name)}</b><small>${esc(m.addr||'')}</small></span>${inn?'<em>入っています</em>':''}</label>`;
+    });
+  });
+  document.getElementById('zuiTitle').textContent='随時集荷を入れる（'+f.name+'）';
+  document.getElementById('zuiList').innerHTML=h||'<div class="bk-msg" style="padding:14px">この区の随時集荷はまだありません。場所の「詳細」で随時集荷の区を付けてください。</div>';
+  document.getElementById('zuiCnt').textContent=zuiSel.size?zuiSel.size+' 件を入れます':'入れる場所を押してください';
+}
+function zuiPick(i,on){if(on)zuiSel.add(i);else zuiSel.delete(i);sCursor();document.getElementById('zuiCnt').textContent=zuiSel.size?zuiSel.size+' 件を入れます':'入れる場所を押してください';}
+function closeZui(){document.getElementById('zuiForm').classList.remove('show');sClose();}
+document.getElementById('zuiForm').addEventListener('click',function(e){if(e.target===this)closeZui();});
+function zuiAdd(){
+  const f=folders[zuiFi];if(!f)return;
+  if(!zuiSel.size){sErr();toast('入れる場所を押してください');return;}
+  let n=0;
+  [...zuiSel].sort((a,b)=>a-b).forEach(i=>{
+    const m=places[i];if(!m)return;
+    const q=JSON.parse(JSON.stringify(m));
+    delete q.ku;delete q.zui;delete q.done;q.folder=f.id;q.zuiFrom=+m.zui;
+    places.push(q);n++;
+  });
+  openFolders=[f.id];saveOpen();
+  save();render();
+  document.getElementById('zuiForm').classList.remove('show');
+  sAdd();toast('🔔 '+f.name+' に随時集荷 '+n+' 件を入れました');
 }
 function setDetKu(n){
   const p=places[detIdx];if(!p)return;
@@ -2044,7 +2140,7 @@ function copyToFolder(fid){
   if(detIdx<0||fid==='-')return;
   const q=JSON.parse(JSON.stringify(places[detIdx]));
   if(fid)q.folder=fid;else delete q.folder;
-  q.done=false;
+  q.done=false;delete q.ku;delete q.zui;   // コピーは区のもとの場所にしない
   places.splice(detIdx+1,0,q);
   if(sel>detIdx)sel++;
   save();render();sAdd();dc.value='-';
@@ -2438,6 +2534,7 @@ swipeToClose('#formCard .add-sheet',()=>toggleForm(),true);
 swipeToClose('#folderForm .add-sheet',closeFolderForm,true);
 swipeToClose('#bulkForm .add-sheet',closeBulk,true);
 swipeToClose('#renameForm .add-sheet',closeRename,true);
+swipeToClose('#zuiForm .add-sheet',closeZui,true);
 // キーボードが出ているときの見えている画面の高さ（入力欄の部分の高さに使う）
 (function(){
   const set=()=>document.documentElement.style.setProperty('--vvh',(window.visualViewport?visualViewport.height:innerHeight)+'px');
