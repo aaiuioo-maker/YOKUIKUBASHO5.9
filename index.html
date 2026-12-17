@@ -310,6 +310,10 @@ body{position:fixed;inset:0;width:100%}
 .mv-pop{font-family:-apple-system,'Helvetica Neue',sans-serif;min-width:180px}
 .mv-pop b{font-size:14px}
 .mv-pop .addr{font-size:12px;color:#666;margin:2px 0 8px}
+.mv-fix{display:block;width:100%;margin-top:6px;border:1.5px solid #c4c4cc;background:#fff;border-radius:8px;padding:7px 4px;font-size:12.5px;font-weight:700;color:#333;font-family:inherit;cursor:pointer}
+.mv-fix.back{border-color:transparent;background:#f0f0f0;color:#666;font-weight:600;font-size:11.5px}
+.mv-moving .mv-pin{animation:mvMove .8s ease-in-out infinite;box-shadow:0 0 0 4px rgba(232,121,12,.55),0 2px 6px rgba(0,0,0,.35)}
+@keyframes mvMove{50%{transform:scale(1.25)}}
 .mv-pop-btns{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 .mv-pop-btns button{border:none;border-radius:8px;padding:8px 4px;font-size:12px;font-weight:600;color:#fff;font-family:inherit;cursor:pointer}
 .fd-acts .add-btn{flex:1}
@@ -2129,7 +2133,10 @@ function popupHTML(k){
       <button style="background:#ea4335" onclick="goMap('google',mvList[${k}])">Google</button>
       <button style="background:#7b2fd0" onclick="goMap('yahoo',mvList[${k}])">Yahoo!</button>
       <button style="background:#e8790c" onclick="goMap('copy',mvList[${k}])">住所コピー</button>
-    </div></div>`;
+    </div>
+    <button type="button" class="mv-fix" onclick="mvFixStart(${k})">📍 ピンの位置を直す</button>
+    ${p.geo&&p.geo.manual?`<button type="button" class="mv-fix back" onclick="mvFixReset(${k})">住所の位置にもどす（いまは手で直した位置）</button>`:''}
+    </div>`;
 }
 async function openFolderMap(fi){
   const f=folders[fi],ps=folderPlaces(fi);
@@ -2191,6 +2198,33 @@ function drawPins(){
   });
   document.getElementById('mvSub').textContent=pts.length+'か所'+(miss.length?'（見つからない：'+miss.join('、')+'）':'　ピンを押すと番号を変えたり地図アプリで開けます');
   return pts;
+}
+// ピンの位置を手で直す：押すとそのピンを指で動かせるようになり、はなした場所を覚える
+//   住所の位置探し（国土地理院）は「57番地」までしかわからず、枝番（-2 など）の分だけずれることがあるため
+function mvFixStart(k){
+  const m=mvMarks[k],p=mvList[k];if(!m||!p)return;
+  mvMap.closePopup();
+  m.dragging.enable();
+  const el=m.getElement();if(el)el.classList.add('mv-moving');
+  document.getElementById('mvSub').textContent='「'+p.name+'」のピンを、正しい場所まで指で動かしてください';
+  sSelect();
+  m.once('dragend',()=>{
+    const ll=m.getLatLng();
+    p.geo={q:cleanAddr(p.addr||p.name),lat:ll.lat,lon:ll.lng,manual:true};
+    m.dragging.disable();
+    if(el)el.classList.remove('mv-moving');
+    save();drawPins();
+    sAdd();toast(p.name+' の位置を直しました');
+  });
+}
+// 手で直した位置をやめて、住所から探した位置にもどす
+async function mvFixReset(k){
+  const p=mvList[k];if(!p)return;
+  delete p.geo;
+  mvMap.closePopup();
+  try{await geocode(p);}catch(_){}
+  save();drawPins();
+  sCursor();toast(p.name+' を住所の位置にもどしました');
 }
 // 地図の吹き出しで時間指定を変える（なし・18-20・19-21）。ピンの色と一覧もすぐ変わる
 function mvSetTime(k,t){
