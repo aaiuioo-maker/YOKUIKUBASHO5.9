@@ -378,6 +378,7 @@ body{position:fixed;inset:0;width:100%}
 .det-val{font-size:14px;color:var(--app-text);flex:1;line-height:1.5}
 .det-map-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
 .det-map-row .sh-btn{padding:12px 2px;font-size:13px;white-space:nowrap}
+.det-map-row .sh-btn:last-child,.mv-pop-btns button:last-child{grid-column:1/-1}   /* 「住所をコピー」は横いっぱい */
 
 /* 追加シート：上から出す（キーボードに隠れない） */
 .overlay.top{align-items:flex-start}
@@ -1096,6 +1097,7 @@ body{position:fixed;inset:0;width:100%}
       <button class="sh-btn blue ripple-host" onclick="openMapDirect('apple')">Appleマップ</button>
       <button class="sh-btn blue ripple-host" style="background:#ea4335" onclick="openMapDirect('google')">Googleマップ</button>
       <button class="sh-btn blue ripple-host" style="background:#7b2fd0" onclick="openMapDirect('yahoo')">Yahoo!マップ</button>
+      <button class="sh-btn blue ripple-host" style="background:#00796b" onclick="openMapDirect('zenrin')">ゼンリン</button>
       <button class="sh-btn blue ripple-host" style="background:#e8790c" onclick="openMapDirect('copy')">住所をコピー</button>
     </div>
     <div class="sh-btns">
@@ -2315,6 +2317,7 @@ function popupHTML(k){
       <button style="background:#1a6ed8" onclick="goMap('apple',mvList[${k}])">Apple</button>
       <button style="background:#ea4335" onclick="goMap('google',mvList[${k}])">Google</button>
       <button style="background:#7b2fd0" onclick="goMap('yahoo',mvList[${k}])">Yahoo!</button>
+      <button style="background:#00796b" onclick="goMap('zenrin',mvList[${k}])">ゼンリン</button>
       <button style="background:#e8790c" onclick="goMap('copy',mvList[${k}])">住所コピー</button>
     </div>
     <button type="button" class="mv-fix" onclick="mvFixStart(${k})">📍 ピンの位置を直す</button>
