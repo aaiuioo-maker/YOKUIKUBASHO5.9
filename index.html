@@ -297,6 +297,7 @@ body{position:fixed;inset:0;width:100%}
 .mv-tm button.t18.on{background:#f2c200;border-color:#f2c200;color:#222}
 /* ピンの上の名前の吹き出し（いつも出ている） */
 .leaflet-tooltip.mv-name{background:#fff;color:#222;border:1.5px solid var(--app-blue);border-radius:8px;padding:2px 7px;font-size:12px;font-weight:700;font-family:inherit;box-shadow:0 1px 4px rgba(0,0,0,.25);white-space:nowrap;max-width:9em;text-align:center;line-height:1.3;overflow:hidden;text-overflow:ellipsis}
+.leaflet-tooltip.mv-name{cursor:pointer}
 .leaflet-tooltip.mv-name small{display:block;font-size:10px;font-weight:600;color:#555;line-height:1.2;text-align:center;overflow:hidden;text-overflow:ellipsis}
 .leaflet-tooltip-top.mv-name:before{border-top-color:var(--app-blue)}
 /* ピンの吹き出しの「番号を変える」 */
@@ -2389,7 +2390,7 @@ function drawPins(){
     const m=L.marker([g.lat,g.lon],{icon:L.divIcon({className:'',html:`<div class="mv-pin${timeCls(p.time)}${p.done?' done':''}">${k+1}</div>`,iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-15]})})
       .bindPopup(popupHTML(k),{autoPanPaddingTopLeft:[10,60]})
       // ピンの上に、いつも名前だけの吹き出しを出す
-      .bindTooltip((p.done?'<i class="mv-x">✕</i>':'')+esc(p.name||'')+(townOf(p.addr)?'<small>'+esc(townOf(p.addr))+'</small>':''),{permanent:true,direction:'top',offset:[0,-14],className:'mv-name'+(p.done?' done':'')})
+      .bindTooltip((p.done?'<i class="mv-x">✕</i>':'')+esc(p.name||'')+(townOf(p.addr)?'<small>'+esc(townOf(p.addr))+'</small>':''),{permanent:true,interactive:true,direction:'top',offset:[0,-14],className:'mv-name'+(p.done?' done':'')})
       .addTo(mvLayer);
     mvMarks.push(m);
     pts.push([g.lat,g.lon]);
