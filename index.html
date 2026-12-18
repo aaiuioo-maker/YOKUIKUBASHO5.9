@@ -312,6 +312,12 @@ body{position:fixed;inset:0;width:100%}
 .mv-pop .addr{font-size:12px;color:#666;margin:2px 0 8px}
 .mv-fix{display:block;width:100%;margin-top:6px;border:1.5px solid #c4c4cc;background:#fff;border-radius:8px;padding:7px 4px;font-size:12.5px;font-weight:700;color:#333;font-family:inherit;cursor:pointer}
 .mv-fix.back{border-color:transparent;background:#f0f0f0;color:#666;font-weight:600;font-size:11.5px}
+.mv-done{display:block;width:100%;margin:6px 0 8px;padding:11px 8px;border:2px solid #d93025;border-radius:10px;background:#fff;color:#d93025;font-size:15px;font-weight:800;font-family:inherit;cursor:pointer}
+.mv-done.on{background:#d93025;color:#fff}
+.mv-pin.done{background:#9a9aa2!important;color:#fff!important;opacity:.85}
+.leaflet-tooltip.mv-name.done{border-color:#d93025;color:#888;background:#f3f3f5}
+.leaflet-tooltip.mv-name.done small{color:#999}
+.mv-x{font-style:normal;color:#d93025;font-weight:900;font-size:15px;margin-right:3px}
 .mv-moving .mv-pin{animation:mvMove .8s ease-in-out infinite;box-shadow:0 0 0 4px rgba(232,121,12,.55),0 2px 6px rgba(0,0,0,.35)}
 @keyframes mvMove{50%{transform:scale(1.25)}}
 .mv-pop-btns{display:grid;grid-template-columns:1fr 1fr;gap:4px}
@@ -2313,6 +2319,7 @@ function popupHTML(k){
   const p=mvList[k];
   const opts=mvList.map((_,j)=>`<option value="${j}"${j===k?' selected':''}>${j+1}</option>`).join('');
   return `<div class="mv-pop"><b>${k+1}. ${esc(p.name)}</b><div class="addr">${timeBadge(p.time)}${esc(p.addr||'')}</div>
+    <button type="button" class="mv-done${p.done?' on':''}" onclick="mvDone(${k})">${p.done?'✕ 集荷おわり（押すと外す）':'☐ 集荷おわりにする'}</button>
     <label class="mv-num">番号を変える <select onchange="mvRenum(${k},+this.value)">${opts}</select> 番</label>
     <div class="mv-tm">時間指定
       <button type="button" class="${!isPreset(p.time)?'on':''}" onclick="mvSetTime(${k},'')">なし</button>
@@ -2379,16 +2386,25 @@ function drawPins(){
   mvList.forEach((p,k)=>{
     const g=p.geo&&p.geo.q===cleanAddr(p.addr||p.name)?p.geo:null;
     if(!g){miss.push(p.name);mvMarks.push(null);return;}
-    const m=L.marker([g.lat,g.lon],{icon:L.divIcon({className:'',html:`<div class="mv-pin${timeCls(p.time)}">${k+1}</div>`,iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-15]})})
+    const m=L.marker([g.lat,g.lon],{icon:L.divIcon({className:'',html:`<div class="mv-pin${timeCls(p.time)}${p.done?' done':''}">${k+1}</div>`,iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-15]})})
       .bindPopup(popupHTML(k),{autoPanPaddingTopLeft:[10,60]})
       // ピンの上に、いつも名前だけの吹き出しを出す
-      .bindTooltip(esc(p.name||'')+(townOf(p.addr)?'<small>'+esc(townOf(p.addr))+'</small>':''),{permanent:true,direction:'top',offset:[0,-14],className:'mv-name'})
+      .bindTooltip((p.done?'<i class="mv-x">✕</i>':'')+esc(p.name||'')+(townOf(p.addr)?'<small>'+esc(townOf(p.addr))+'</small>':''),{permanent:true,direction:'top',offset:[0,-14],className:'mv-name'+(p.done?' done':'')})
       .addTo(mvLayer);
     mvMarks.push(m);
     pts.push([g.lat,g.lon]);
   });
   document.getElementById('mvSub').textContent=pts.length+'か所'+(miss.length?'（見つからない：'+miss.join('、')+'）':'　ピンを押すと番号を変えたり地図アプリで開けます');
   return pts;
+}
+// 地図で「集荷おわり」にする：一覧のチェック（p.done）と同じ。名前の前に赤い ✕ が付き、ピンが灰色になる
+function mvDone(k){
+  const p=mvList[k];if(!p)return;
+  if(p.done)delete p.done;else p.done=true;
+  save();render();
+  mvMap.closePopup();drawPins();
+  if(p.done){sAdd();toast('✕ '+p.name+' は集荷おわり');}
+  else{sCursor();toast(p.name+' の集荷おわりを外しました');}
 }
 // ピンの位置を手で直す：押すとそのピンを指で動かせるようになり、はなした場所を覚える
 //   住所の位置探し（国土地理院）は「57番地」までしかわからず、枝番（-2 など）の分だけずれることがあるため
