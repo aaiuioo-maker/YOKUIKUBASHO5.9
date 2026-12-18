@@ -265,8 +265,6 @@ body{position:fixed;inset:0;width:100%}
 .fd-maprow{margin-bottom:8px}
 .fd-maprow .map-grid{margin-bottom:4px}
 .fd-tool{border:none;border-radius:12px;padding:11px 2px;font-size:12.5px;font-weight:600;font-family:inherit;cursor:pointer;background:#eef4ff;color:var(--app-blue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fd-tool.route{background:#fef0ee;color:#d93025}
-.fd-tool.apple{background:#eaf3fc;color:#1a7fd4}
 .fd-tool.map{grid-column:1/-1;padding:15px 8px;font-size:17px;font-weight:700;background:var(--app-blue);color:#fff;box-shadow:0 3px 10px rgba(26,115,232,.35)}
 /* 開いている（選んでいる）フォルダは色を変える */
 .fd.open{border-color:#f0c64a;box-shadow:0 0 0 1.5px #f0c64a}
@@ -1200,7 +1198,6 @@ function opKey(d){
     'フォルダを開いて「地図で見る」で、全部の場所にピンが立ちます',
     '「地図で見る」のピンを押すと、番号を変えられます',
     '備考の「19時〜21時」を押すと、地図のピンが赤になります',
-    '「Appleルート」で、フォルダの場所を順番に回るルートが出ます',
     '詳細画面は、下にスワイプすると閉じます',
     'いらないフォルダは「しまう」で、一時的に見えなくできます'];
   document.getElementById('optip').textContent='ひとこと：'+TIPS[Math.floor(Math.random()*TIPS.length)];
@@ -1455,12 +1452,9 @@ function render(){
         <span class="fd-chev">›</span>
       </div>
       <div class="fd-body">
-        ${open&&items.length?mapRowHTML():''}
         ${items.length?`<div class="fd-tools">
           <button class="fd-tool map ripple-host" onclick="openFolderMap(${fi})">🗺️ 地図で見る</button>
-          <button class="fd-tool apple ripple-host" onclick="routeFolder(${fi},'apple')">Appleルート</button>
-          <button class="fd-tool route ripple-host" onclick="routeFolder(${fi},'google')">Googleルート</button>
-        </div>`+rowsHTML(items):'<div class="empty-card">まだ場所が入っていません</div>'}
+        </div>`+(open?mapRowHTML():'')+rowsHTML(items):'<div class="empty-card">まだ場所が入っていません</div>'}
         <div class="fd-acts">
           <button class="add-btn ripple-host" onclick="toggleForm(folders[${fi}].id)">＋ 追加</button>
           <button class="fd-clr ripple-host" onclick="openBulk(folders[${fi}].id)">📷 画像から</button>
@@ -2185,7 +2179,7 @@ function goMap(type,p){
   sOpen();
   // まずアプリで開き、アプリが無くて画面に残っていたらWeb版を開く
   if(type==='apple')tryApp('maps://?q='+q,'https://maps.apple.com/?q='+q);
-  // Google：経路は出さず、場所を検索してピンを立てるだけ（ルートはフォルダの「Googleルート」で）
+  // Google：経路は出さず、場所を検索してピンを立てるだけ
   else if(type==='google')tryApp('comgooglemaps://?q='+q,'https://www.google.com/maps/search/?api=1&query='+q);
   else tryApp('yjmap://search/?lat=34.99&lon=135.78&zoom=15&query='+q,'https://map.yahoo.co.jp/search?q='+q);
 }
@@ -2209,25 +2203,6 @@ function tryApp(app,web){
 
 /* ── フォルダの場所をまとめて地図に ── */
 function folderPlaces(fi){const id=folders[fi].id;return places.filter(p=>p.folder===id);}
-
-// フォルダの場所を上から順に回るルートを開く（出発は現在地）
-//   Google：経由地は10か所まで／Apple 純正：iOS 18.4 以降の新しい地図リンクで14か所まで
-function routeFolder(fi,kind){
-  const ps=folderPlaces(fi);
-  if(!ps.length){sErr();toast('場所が入っていません');return;}
-  const max=kind==='apple'?14:10;
-  let list=ps.map(p=>p.addr||p.name);
-  if(list.length>max){list=list.slice(0,max);toast('最初の'+max+'か所でルートを作ります');}
-  const enc=list.map(encodeURIComponent);
-  const dest=enc[enc.length-1],wp=enc.slice(0,-1);
-  sOpen();
-  if(kind==='apple'){
-    window.location.href='https://maps.apple.com/directions?mode=driving&destination='+dest+wp.map(w=>'&waypoint='+w).join('');
-    return;
-  }
-  const web='https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+dest+(wp.length?'&waypoints='+wp.join('%7C'):'');
-  tryApp('comgooglemaps://?daddr='+enc.join('+to:')+'&directionsmode=driving',web);
-}
 
 // アプリの中に地図を出して、フォルダの場所に番号付きのピンを立てる
 let leafletP=null,mvMap=null,mvLayer=null,mvList=[],mvToken=0;
