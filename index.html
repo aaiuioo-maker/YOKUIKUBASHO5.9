@@ -820,15 +820,15 @@ body{position:fixed;inset:0;width:100%}
         <div class="map-name">Yahoo!</div>
         <div class="map-desc">Yahoo!で開く</div>
       </button>
-      <button class="map-btn ripple-host" onclick="openMap('copy')">
+      <button class="map-btn ripple-host" onclick="openMap('zenrin')">
         <div class="map-icon" style="background:#fff1e0">
           <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
             <rect x="7" y="7" width="10" height="11" rx="2" stroke="#e8790c" stroke-width="2"/>
             <path d="M13 4.5V4a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2h.5" stroke="#e8790c" stroke-width="2" stroke-linecap="round"/>
           </svg>
         </div>
-        <div class="map-name">コピー</div>
-        <div class="map-desc">住所をコピー</div>
+        <div class="map-name">ゼンリン</div>
+        <div class="map-desc">住所をコピーして開く</div>
       </button>
     </div>
     <div class="map-hint" id="mapHint">場所をタップして選択してください</div>
@@ -1405,7 +1405,7 @@ function clearDone(fi){
 }
 // 長い名前は文字を小さくして、なるべく全部見えるようにする
 function nameCls(s){const n=[...(s||'')].length;return n>13?' xlong':n>10?' long':'';}
-// 「マップで開く」の4つのボタン（Apple・Google・Yahoo!・コピー）。開いているフォルダの中に出す
+// 「マップで開く」の4つのボタン（Apple・Google・Yahoo!・ゼンリン）。開いているフォルダの中に出す
 function mapRowHTML(){return document.getElementById('mapRowTpl').innerHTML;}
 function rowsHTML(list){
   return '<div class="place-list">'+list.map(([p,i],n)=>`
@@ -2168,12 +2168,21 @@ function moveFolder(fid){
   const f=folders.find(x=>x.id===fid);
   toast(f?'📁 '+f.name+' に入れました':'フォルダから出しました');
 }
+const ZENRIN_URL='https://app.zip-site.com/smt/app/index.htm';
 function goMap(type,p){
   const q=encodeURIComponent(p.addr||p.name);
   if(type==='copy'){
     // ゼンリン住宅地図など、住所を貼り付けて探すアプリ用。コピーするだけ
     copyText(p.addr||p.name);
     sAdd();toast('住所をコピーしました');
+    return;
+  }
+  if(type==='zenrin'){
+    // ゼンリン住宅地図スマートフォンは Safari で使うページで、住所を渡して開く方法の案内がない。
+    // 住所をコピーしてからページを開き、検索の欄に貼り付けてもらう
+    copyNow(p.addr||p.name);
+    sAdd();toast('住所をコピーしました。ゼンリンの検索に貼り付けてください');
+    if(!window.open(ZENRIN_URL,'_blank'))window.location.href=ZENRIN_URL;
     return;
   }
   sOpen();
@@ -2490,6 +2499,15 @@ function copyText(s){
   };
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(s).catch(fallback);
   else fallback();
+}
+// 別の画面を開く直前のコピー。画面が切り替わる前に終わるよう、その場でコピーする
+function copyNow(s){
+  const t=document.createElement('textarea');
+  t.value=s;t.setAttribute('readonly','');t.style.cssText='position:fixed;top:0;left:0;opacity:0';
+  document.body.appendChild(t);t.select();t.setSelectionRange(0,s.length);
+  let ok=false;try{ok=document.execCommand('copy')}catch(_){}
+  document.body.removeChild(t);
+  if(!ok)copyText(s);
 }
 function openMapDirect(type){
   if(detIdx<0)return;
