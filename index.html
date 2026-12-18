@@ -414,6 +414,17 @@ body{position:fixed;inset:0;width:100%}
 .zui-row small{display:block;font-size:11px;color:#777;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .zui-row em{font-style:normal;font-size:11px;color:#999;flex-shrink:0}
 .zui-row.in{opacity:.6}
+/* 区の色：1青・2赤・3緑・4紫・5オレンジ・6水色・7黄色 */
+.k1{--kc:#1e5bd8;--kt:#fff}.k2{--kc:#d93025;--kt:#fff}.k3{--kc:#1e9e45;--kt:#fff}.k4{--kc:#8e3fc9;--kt:#fff}
+.k5{--kc:#f07d0e;--kt:#fff}.k6{--kc:#2bb6e8;--kt:#fff}.k7{--kc:#f5c800;--kt:#3a2e00}
+.ku-btn[class*=" k"],.ku-pick.zui .ku-btn[class*=" k"]{border-color:var(--kc);color:var(--kc)}
+.k7.ku-btn,.ku-pick.zui .k7.ku-btn{color:#9a7c00}
+.ku-btn[class*=" k"].on,.ku-pick.zui .ku-btn[class*=" k"].on{background:var(--kc);border-color:var(--kc);color:var(--kt)}
+.pi-time.ku[class*=" k"]{background:var(--kc);color:var(--kt)}
+.pi-time.zui[class*=" k"]{background:#fff;color:var(--kc);box-shadow:inset 0 0 0 1.5px var(--kc)}
+.pi-time.zui.k7{color:#9a7c00}
+.zui-ku[class*=" k"]{color:var(--kc)}
+.zui-ku.k7{color:#9a7c00}
 /* 一覧から名前を声で変える */
 .pi-mic{border:none;background:#fff1e6;border-radius:8px;width:34px;height:30px;font-size:16px;line-height:1;cursor:pointer;flex-shrink:0;margin-right:4px;padding:0}
 .pi-mic:active{background:#ffdcc2}
@@ -1398,7 +1409,7 @@ function rowsHTML(list){
       <span class="pi-num${timeCls(p.time)}">${n+1}</span>
       <div class="pi-body">
         <div class="pi-name${nameCls(p.name)}">${esc(p.name)}${p.note?`<span class="pi-note">${esc(p.note)}</span>`:''}</div>
-        <div class="pi-addr">${p.ku?`<span class="pi-time ku">${+p.ku}区</span>`:''}${p.zui?`<span class="pi-time zui">随${+p.zui}</span>`:''}${timeBadge(p.time)}${esc(p.addr)}</div>
+        <div class="pi-addr">${p.ku?`<span class="pi-time ku k${+p.ku}">${+p.ku}区</span>`:''}${p.zui?`<span class="pi-time zui k${+p.zui}">随${+p.zui}</span>`:''}${timeBadge(p.time)}${esc(p.addr)}</div>
       </div>
       <button class="pi-mic" type="button" aria-label="名前を声で変える" onclick="event.stopPropagation();openRename(${i})">🎤</button>
       <button class="pi-arr" type="button" onclick="event.stopPropagation();openDetail(${i})">詳細</button>
@@ -1580,7 +1591,7 @@ function fdKuDraw(){
   let h='';
   for(let n=1;n<=KU_MAX;n++){
     const c=kuMasters(n).length;
-    h+=`<button type="button" class="ku-btn${fdKuSel.includes(n)?' on':''}" onclick="fdKuToggle(${n})">${n}区<small>${c}件</small></button>`;
+    h+=`<button type="button" class="ku-btn k${n}${fdKuSel.includes(n)?' on':''}" onclick="fdKuToggle(${n})">${n}区<small>${c}件</small></button>`;
   }
   document.getElementById('fdKu').innerHTML=h;
   const tot=fdKuSel.reduce((a,n)=>a+kuMasters(n).length,0);
@@ -1621,10 +1632,10 @@ function kuSync(p,key){
 function showDetKu(){
   const p=places[detIdx];
   let h='';
-  for(let n=1;n<=KU_MAX;n++)h+=`<button type="button" class="ku-btn${p&&+p.ku===n?' on':''}" onclick="setDetKu(${n})">${n}</button>`;
+  for(let n=1;n<=KU_MAX;n++)h+=`<button type="button" class="ku-btn k${n}${p&&+p.ku===n?' on':''}" onclick="setDetKu(${n})">${n}</button>`;
   document.getElementById('detKu').innerHTML=h;
   let z='';
-  for(let n=1;n<=KU_MAX;n++)z+=`<button type="button" class="ku-btn${p&&+p.zui===n?' on':''}" onclick="setDetZui(${n})">${n}</button>`;
+  for(let n=1;n<=KU_MAX;n++)z+=`<button type="button" class="ku-btn k${n}${p&&+p.zui===n?' on':''}" onclick="setDetZui(${n})">${n}</button>`;
   document.getElementById('detZui').innerHTML=z;
 }
 // 詳細画面の「随時集荷」：よく出る随時集荷の場所に区を付けておく（p.zui）。区のフォルダの「🔔 随時」から選んで入れられる
@@ -1657,7 +1668,7 @@ function zuiDraw(){
   const have=new Set(places.filter(p=>p.folder===f.id).map(p=>nk(p.addr)));
   let h='';
   zuiKus(zuiFi).forEach(n=>{
-    h+=`<div class="zui-ku">随時集荷 ${n}区</div>`;
+    h+=`<div class="zui-ku k${n}">随時集荷 ${n}区</div>`;
     zuiMasters(n).forEach(m=>{
       const i=places.indexOf(m),inn=have.has(nk(m.addr));
       h+=`<label class="zui-row${inn?' in':''}"><input type="checkbox" ${inn?'checked disabled':(zuiSel.has(i)?'checked':'')} onchange="zuiPick(${i},this.checked)">
