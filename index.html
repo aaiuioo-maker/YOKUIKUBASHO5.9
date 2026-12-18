@@ -263,7 +263,9 @@ body{position:fixed;inset:0;width:100%}
 .fd-acts{display:flex;gap:8px}
 .fd-tools{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:8px}
 .fd-maprow{margin-bottom:8px}
-.fd-maprow .map-grid{margin-bottom:4px}
+.fd-maprow .map-grid{margin-bottom:4px;grid-template-columns:repeat(6,1fr)}
+.fd-maprow .map-btn{grid-column:span 2}
+.fd-maprow .map-btn.zen{grid-column:span 3}   /* ゼンリンの2つは、下の段に半分ずつ */
 .fd-tool{border:none;border-radius:12px;padding:11px 2px;font-size:12.5px;font-weight:600;font-family:inherit;cursor:pointer;background:#eef4ff;color:var(--app-blue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fd-tool.map{grid-column:1/-1;padding:15px 8px;font-size:17px;font-weight:700;background:var(--app-blue);color:#fff;box-shadow:0 3px 10px rgba(26,115,232,.35)}
 /* 開いている（選んでいる）フォルダは色を変える */
@@ -378,7 +380,6 @@ body{position:fixed;inset:0;width:100%}
 .det-val{font-size:14px;color:var(--app-text);flex:1;line-height:1.5}
 .det-map-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
 .det-map-row .sh-btn{padding:12px 2px;font-size:13px;white-space:nowrap}
-.det-map-row .sh-btn:last-child,.mv-pop-btns button:last-child{grid-column:1/-1}   /* 「住所をコピー」は横いっぱい */
 
 /* 追加シート：上から出す（キーボードに隠れない） */
 .overlay.top{align-items:flex-start}
@@ -790,7 +791,7 @@ body{position:fixed;inset:0;width:100%}
     </div>
   </div>
 
-  <!-- マップで開く（4つのボタン）：開いているフォルダの中に出す。render() がここから写して使う -->
+  <!-- マップで開く（5つのボタン）：開いているフォルダの中に出す。render() がここから写して使う -->
   <template id="mapRowTpl">
   <div class="fd-maprow">
     <div class="map-grid">
@@ -821,14 +822,23 @@ body{position:fixed;inset:0;width:100%}
         <div class="map-name">Yahoo!</div>
         <div class="map-desc">Yahoo!で開く</div>
       </button>
-      <button class="map-btn ripple-host" onclick="openMap('zenrin')">
-        <div class="map-icon" style="background:#fff1e0">
+      <button class="map-btn zen ripple-host" onclick="openMap('zenrin')">
+        <div class="map-icon" style="background:#e0f2f1">
           <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
-            <rect x="7" y="7" width="10" height="11" rx="2" stroke="#e8790c" stroke-width="2"/>
-            <path d="M13 4.5V4a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2h.5" stroke="#e8790c" stroke-width="2" stroke-linecap="round"/>
+            <rect x="7" y="7" width="10" height="11" rx="2" stroke="#00796b" stroke-width="2"/>
+            <path d="M13 4.5V4a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2h.5" stroke="#00796b" stroke-width="2" stroke-linecap="round"/>
           </svg>
         </div>
-        <div class="map-name">ゼンリン</div>
+        <div class="map-name">ゼンリン住宅地図</div>
+        <div class="map-desc">住所をコピーして開く</div>
+      </button>
+      <button class="map-btn zen ripple-host" onclick="openMap('zennavi')">
+        <div class="map-icon" style="background:#e8eaf6">
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+            <path d="M10 2l6 15-6-3.5L4 17z" fill="#3949ab"/>
+          </svg>
+        </div>
+        <div class="map-name">ゼンリン地図ナビ</div>
         <div class="map-desc">住所をコピーして開く</div>
       </button>
     </div>
@@ -1097,8 +1107,9 @@ body{position:fixed;inset:0;width:100%}
       <button class="sh-btn blue ripple-host" onclick="openMapDirect('apple')">Appleマップ</button>
       <button class="sh-btn blue ripple-host" style="background:#ea4335" onclick="openMapDirect('google')">Googleマップ</button>
       <button class="sh-btn blue ripple-host" style="background:#7b2fd0" onclick="openMapDirect('yahoo')">Yahoo!マップ</button>
-      <button class="sh-btn blue ripple-host" style="background:#00796b" onclick="openMapDirect('zenrin')">ゼンリン</button>
       <button class="sh-btn blue ripple-host" style="background:#e8790c" onclick="openMapDirect('copy')">住所をコピー</button>
+      <button class="sh-btn blue ripple-host" style="background:#00796b" onclick="openMapDirect('zenrin')">ゼンリン住宅地図</button>
+      <button class="sh-btn blue ripple-host" style="background:#3949ab" onclick="openMapDirect('zennavi')">ゼンリン地図ナビ</button>
     </div>
     <div class="sh-btns">
       <button class="sh-btn gray ripple-host" style="color:var(--app-blue)" onclick="editFromDetail()">名前・住所を編集</button>
@@ -1407,7 +1418,7 @@ function clearDone(fi){
 }
 // 長い名前は文字を小さくして、なるべく全部見えるようにする
 function nameCls(s){const n=[...(s||'')].length;return n>13?' xlong':n>10?' long':'';}
-// 「マップで開く」の4つのボタン（Apple・Google・Yahoo!・ゼンリン）。開いているフォルダの中に出す
+// 「マップで開く」の5つのボタン（Apple・Google・Yahoo!・ゼンリン住宅地図・ゼンリン地図ナビ）。開いているフォルダの中に出す
 function mapRowHTML(){return document.getElementById('mapRowTpl').innerHTML;}
 function rowsHTML(list){
   return '<div class="place-list">'+list.map(([p,i],n)=>`
@@ -2172,6 +2183,8 @@ function moveFolder(fid){
 }
 // カード払いの人のログインページ（公式の案内のもの）。ログインしたら「利用開始」で地図が出る
 const ZENRIN_URL='https://store.zenrin.co.jp/login.html?request=redirect_logon&redirectTo=teiki_index.html?zenrin_jc_sp=1';
+// ゼンリン地図ナビ（アプリ）の App Store のページ。「開く」でアプリが開く。アプリを直接開くリンクは使い方の案内がない
+const ZENNAVI_URL='https://apps.apple.com/jp/app/id705632803';
 function goMap(type,p){
   const q=encodeURIComponent(p.addr||p.name);
   if(type==='copy'){
@@ -2186,6 +2199,12 @@ function goMap(type,p){
     copyNow(p.addr||p.name);
     sAdd();toast('住所をコピーしました。ゼンリンの検索に貼り付けてください');
     if(!window.open(ZENRIN_URL,'_blank'))window.location.href=ZENRIN_URL;
+    return;
+  }
+  if(type==='zennavi'){
+    copyNow(p.addr||p.name);
+    sAdd();toast('住所をコピーしました。「開く」を押すと地図ナビが開きます');
+    if(!window.open(ZENNAVI_URL,'_blank'))window.location.href=ZENNAVI_URL;
     return;
   }
   sOpen();
@@ -2318,8 +2337,9 @@ function popupHTML(k){
       <button style="background:#1a6ed8" onclick="goMap('apple',mvList[${k}])">Apple</button>
       <button style="background:#ea4335" onclick="goMap('google',mvList[${k}])">Google</button>
       <button style="background:#7b2fd0" onclick="goMap('yahoo',mvList[${k}])">Yahoo!</button>
-      <button style="background:#00796b" onclick="goMap('zenrin',mvList[${k}])">ゼンリン</button>
       <button style="background:#e8790c" onclick="goMap('copy',mvList[${k}])">住所コピー</button>
+      <button style="background:#00796b" onclick="goMap('zenrin',mvList[${k}])">ゼンリン住宅地図</button>
+      <button style="background:#3949ab" onclick="goMap('zennavi',mvList[${k}])">ゼンリン地図ナビ</button>
     </div>
     <button type="button" class="mv-fix" onclick="mvFixStart(${k})">📍 ピンの位置を直す</button>
     ${p.geo&&p.geo.manual?`<button type="button" class="mv-fix back" onclick="mvFixReset(${k})">住所の位置にもどす（いまは手で直した位置）</button>`:''}
