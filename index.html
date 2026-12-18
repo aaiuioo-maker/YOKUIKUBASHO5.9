@@ -2170,7 +2170,8 @@ function moveFolder(fid){
   const f=folders.find(x=>x.id===fid);
   toast(f?'📁 '+f.name+' に入れました':'フォルダから出しました');
 }
-const ZENRIN_URL='https://app.zip-site.com/smt/app/index.htm';
+// カード払いの人のログインページ（公式の案内のもの）。ログインしたら「利用開始」で地図が出る
+const ZENRIN_URL='https://store.zenrin.co.jp/login.html?request=redirect_logon&redirectTo=teiki_index.html?zenrin_jc_sp=1';
 function goMap(type,p){
   const q=encodeURIComponent(p.addr||p.name);
   if(type==='copy'){
