@@ -395,7 +395,10 @@ body{position:fixed;inset:0;width:100%}
 .fd-clr.zui{background:#fff1e3;color:#b85a00}
 .zui-ku{font-size:12px;font-weight:700;color:#b85a00;padding:12px 14px 4px}
 .zui-row{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:.5px solid var(--app-border);cursor:pointer}
-.zui-row input{width:22px;height:22px;flex-shrink:0;accent-color:#e8790c}
+/* チェックボックスは区の色（1区は青、2区は赤…）。✓を付けると、その色でぬる */
+.zui-row input{-webkit-appearance:none;appearance:none;width:24px;height:24px;margin:0;flex-shrink:0;border:2.5px solid var(--kc);border-radius:6px;background:#fff;display:flex;align-items:center;justify-content:center}
+.zui-row input:checked{background:var(--kc)}
+.zui-row input:checked::after{content:"✓";color:var(--kt);font-size:17px;font-weight:900;line-height:1}
 .zui-row span{flex:1;min-width:0}
 .zui-row b{display:block;font-size:14px}
 .zui-row small{display:block;font-size:11px;color:#777;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1700,7 +1703,7 @@ function zuiDraw(){
     h+=`<div class="zui-ku k${n}">${t} ${n}区</div>`;
     zuiMasters(n,zuiKind).forEach(m=>{
       const i=places.indexOf(m),inn=have.has(nk(m.addr));
-      h+=`<label class="zui-row${inn?' in':''}"><input type="checkbox" ${inn?'checked disabled':(zuiSel.has(i)?'checked':'')} onchange="zuiPick(${i},this.checked)">
+      h+=`<label class="zui-row k${n}${inn?' in':''}"><input type="checkbox" ${inn?'checked disabled':(zuiSel.has(i)?'checked':'')} onchange="zuiPick(${i},this.checked)">
         <span><b>${esc(m.name)}</b><small>${esc(m.addr||'')}</small></span>${inn?'<em>入っています</em>':''}</label>`;
     });
   });
