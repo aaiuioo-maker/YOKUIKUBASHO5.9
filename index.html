@@ -281,6 +281,9 @@ body{position:fixed;inset:0;width:100%}
 #haiSec .fd-ic,#haiSec .fd-cnt{background:#fff}
 #haiSec .fd-chev{color:#a9794a}
 .hai-load{width:100%;min-height:42px;margin:0 0 8px;background:#fff;color:#6b4017;border:1.5px solid #a9794a}
+/* いっぺんに「山の配達」「指定場所」にするボタン：横に並べる */
+.hai-all{display:flex;gap:8px}
+.hai-all .hai-load{flex:1;padding:6px 4px;line-height:1.35}
 /* 指定場所（荷物を置く場所） */
 .pi-sp{font-size:12px;font-weight:700;color:#6b4017;line-height:1.35;margin-top:2px;white-space:normal}
 /* お気に入りのフォルダ（isFav）は、ピンクにする */
@@ -1079,6 +1082,7 @@ body{position:fixed;inset:0;width:100%}
     <div class="sh-sub" id="cfSub"></div>
     <div class="sh-btns">
       <button class="sh-btn red ripple-host" id="cfYes" onclick="confirmYes()">削除する</button>
+      <button class="sh-btn gray ripple-host" id="cfAlt" style="display:none;color:var(--app-blue)" onclick="confirmAlt()"></button>
       <button class="sh-btn gray ripple-host" onclick="closeConfirm()">キャンセル</button>
     </div>
   </div>
@@ -1535,7 +1539,7 @@ function render(){
   put('regSec',secCard(REG,-2,'📌','登録場所フォルダ',reg));
   put('haiSec',secCard(HAI,-3,'📦','配達場所フォルダ',all.filter(([p])=>secOf(p)===HAI),
     '<button class="fd-clr hai-load ripple-host" onclick="haiLoad()">📥 指定場所配達一覧から読み込む</button>'+
-    (haiRest().length?'<button class="fd-clr hai-load ripple-host" onclick="haiYama()">⛰ ぜんぶ「山の配達」にする（'+haiRest().length+'件）</button>':'')));
+    '<div class="hai-all">'+[1,2].map(n=>{const c=haiNot(n).length;return c?`<button class="fd-clr hai-load ripple-host" onclick="haiYama(${n})">${n===1?'⛰':'📍'} ぜんぶ<br>「${YAMA[n]}」に（${c}件）</button>`:'';}).join('')+'</div>'));
   // フォルダ：タップで開いて中身を見る
   // しまったフォルダ（f.hidden）は一覧に出さず、下の「しまったフォルダ」にまとめる
   const shown=folders.map((f,fi)=>[f,fi]).filter(([f])=>!f.hidden&&!f.trashed);
@@ -1918,24 +1922,32 @@ function haiPut(list){
   document.getElementById('haiForm').classList.remove('show');document.getElementById('haiPw').value='';
   sFanfare();toast('📦 '+es.length+'件を読み込みました（新しい '+add+'件・直した '+upd+'件）');
 }
-// 配達場所フォルダの場所を、いっぺんに「山の配達」に登録する（詳細で1つずつ押すのと同じ）。
-//   もう「山の配達」か「指定場所」になっているものは、そのまま残す
-function haiRest(){return places.filter(p=>p.hai&&!folderOf(p)&&!p.yamaFrom);}
-function haiYama(){
-  const n=haiRest().length;if(!n)return;
-  document.getElementById('cfTitle').textContent=n+'件をぜんぶ「山の配達」にしますか？';
-  document.getElementById('cfSub').textContent='登録場所フォルダに入り、フォルダの「⛰ 山」から選べるようになります。配達場所フォルダの場所もそのまま残ります。';
-  const y=document.getElementById('cfYes');y.textContent='山の配達にする';y.className='sh-btn blue ripple-host';
-  confirmFn=()=>{
-    let c=0;
-    haiRest().forEach(p=>{
-      let m=regOf(p);
-      if(!m){m=regCopy(p);places.push(m);}
-      if(!m.yama){m.yama=1;c++;}
-      REGS.forEach(k=>{if(m[k])p[k+'From']=+m[k];else delete p[k+'From'];});
-    });
-    save();render();sFanfare();toast('⛰ '+c+'件を「山の配達」にしました');
-  };
+// 配達場所フォルダの場所を、いっぺんに「山の配達」（n=1）か「指定場所」（n=2）に登録する（詳細で1つずつ押すのと同じ）。
+//   もう片方になっている場所があるときは、ぜんぶ変えるか、まだの場所だけにするかを選べる
+const haiAll=()=>places.filter(p=>p.hai&&!folderOf(p));
+function haiNot(n){return haiAll().filter(p=>+p.yamaFrom!==n);}
+function haiSet(list,n,keep){
+  let c=0;
+  list.forEach(p=>{
+    let m=regOf(p);
+    if(!m){m=regCopy(p);places.push(m);}
+    if(+m.yama!==n&&!(keep&&m.yama)){m.yama=n;c++;}
+    REGS.forEach(k=>{if(m[k])p[k+'From']=+m[k];else delete p[k+'From'];});
+    // 日付のフォルダに入っている写しのしるしも、同じに変える
+    places.forEach(x=>{if(x.yamaFrom&&x.name===m.name&&nkAddr(x.addr)===nkAddr(m.addr))x.yamaFrom=+m.yama;});
+  });
+  save();render();sFanfare();toast((n===1?'⛰ ':'📍 ')+c+'件を「'+YAMA[n]+'」にしました');
+}
+function haiYama(n){
+  const all=haiNot(n),rest=all.filter(p=>!p.yamaFrom),oth=all.length-rest.length;if(!all.length)return;
+  document.getElementById('cfTitle').textContent=all.length+'件をぜんぶ「'+YAMA[n]+'」にしますか？';
+  document.getElementById('cfSub').textContent=(oth?'今「'+YAMA[3-n]+'」の '+oth+'件も「'+YAMA[n]+'」に変わります。\n':'')+'登録場所フォルダに入り、フォルダの「⛰ 山」から選べるようになります。配達場所フォルダの場所もそのまま残ります。';
+  const y=document.getElementById('cfYes');y.textContent='ぜんぶ「'+YAMA[n]+'」にする';y.className='sh-btn blue ripple-host';
+  confirmFn=()=>haiSet(haiNot(n),n);
+  if(oth&&rest.length){
+    const t=document.getElementById('cfAlt');t.textContent='まだの '+rest.length+'件だけにする';t.style.display='';
+    confirmAltFn=()=>haiSet(haiAll().filter(p=>!p.yamaFrom),n,true);
+  }
   document.getElementById('confirmModal').classList.add('show');sSelect();
 }
 /* ── 一覧で場所の名前を押すと、名前を変えられる ──
@@ -2120,7 +2132,8 @@ function bulkAdd(){
   sAdd();toast('📁 '+name+' に '+add.length+' 件を'+(toF?'足しました':'登録しました')+(skip?'（同じ住所 '+skip+' 件はとばしました）':''));
 }
 
-let confirmFn=null;
+let confirmFn=null,confirmAltFn=null;   // confirmAltFn：2つめの選び方があるときだけ使う
+function confirmAlt(){const fn=confirmAltFn;closeConfirm(true);fn&&fn();}
 function askDelFolder(fi){
   const f=folders[fi];
   const n=places.filter(p=>p.folder===f.id).length;
@@ -2141,7 +2154,7 @@ function askDelFolder(fi){
 function confirmYes(){const fn=confirmFn;closeConfirm(true);fn&&fn();}
 function closeConfirm(quiet){
   document.getElementById('confirmModal').classList.remove('show');
-  const y=document.getElementById('cfYes');y.textContent='削除する';y.className='sh-btn red ripple-host';   // 一括登録で変えた字と色をもどす
+  const y=document.getElementById('cfYes');y.textContent='削除する';y.className='sh-btn red ripple-host';document.getElementById('cfAlt').style.display='none';confirmAltFn=null;   // 一括登録で変えた字と色をもどす
   confirmFn=null;if(!quiet)sClose();
 }
 document.getElementById('confirmModal').addEventListener('click',function(e){if(e.target===this)closeConfirm();});
