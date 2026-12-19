@@ -1703,16 +1703,22 @@ function openZui(fi,kind){
   document.getElementById('zuiForm').classList.add('show');
   sSelect();
 }
+// 登録場所 m が、もうフォルダ fid に入っているか。住所と名前で見分ける（同じ建物に別のお店があるため）。
+//   名前がちがっても、その住所の登録がほかの名前で無ければ、同じ場所とみなす
+function inFolder(m,fid){
+  const same=x=>nkAddr(x.addr)===nkAddr(m.addr);
+  const ins=places.filter(x=>x.folder===fid&&same(x));
+  if(ins.some(x=>x.name===m.name))return true;
+  return ins.length>0&&!places.some(x=>isReg(x)&&!folderOf(x)&&same(x)&&x.name!==m.name);
+}
 function zuiDraw(){
   const f=folders[zuiFi];if(!f)return;
-  const nk=a=>(a||'').replace(/[\s　]+/g,'');
-  const have=new Set(places.filter(p=>p.folder===f.id).map(p=>nk(p.addr)));
   const t=zuiKind==='ku'?'定時集荷':'随時集荷';
   let h='';
   sheetKus().forEach(n=>{
     h+=`<div class="zui-ku k${n}">${t} ${n}区</div>`;
     zuiMasters(n,zuiKind).forEach(m=>{
-      const i=places.indexOf(m),inn=have.has(nk(m.addr));
+      const i=places.indexOf(m),inn=inFolder(m,f.id);
       h+=`<label class="zui-row k${n}${inn?' in':''}"><input type="checkbox" ${inn?'checked disabled':(zuiSel.has(i)?'checked':'')} onchange="zuiPick(${i},this.checked)">
         <span><b>${esc(m.name)}</b><small>${esc(m.addr||'')}</small></span>${inn?'<em>入っています</em>':''}</label>`;
     });
