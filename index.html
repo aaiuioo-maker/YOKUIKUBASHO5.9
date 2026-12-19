@@ -249,7 +249,10 @@ body{position:fixed;inset:0;width:100%}
 .fd-tool.map{grid-column:1/-1;padding:15px 8px;font-size:17px;font-weight:700;background:var(--app-blue);color:#fff;box-shadow:0 3px 10px rgba(26,115,232,.35)}
 /* 開いている（選んでいる）フォルダは色を変える */
 .fd.open{border-color:#f0c64a;box-shadow:0 0 0 1.5px #f0c64a}
-.fd.open .fd-head{background:#fff6d6}
+.fd.open .fd-head{background:#ffefb0}
+/* ふつうのフォルダは、うすい黄色（お気に入りはピンク、登録場所フォルダは緑） */
+.fd{background:#fff8d6;border:1px solid #ecd586}
+.fd-ic,.fd-cnt{background:#fff}
 /* 登録場所フォルダだけ、緑にして目立たせる */
 #regSec .fd{background:#d3f0dc;border:1.5px solid #34a35c}
 #regSec .fd.open{box-shadow:0 0 0 1px #34a35c}
