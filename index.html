@@ -1078,7 +1078,7 @@ body{position:fixed;inset:0;width:100%}
     <div class="sh-title" id="cfTitle"></div>
     <div class="sh-sub" id="cfSub"></div>
     <div class="sh-btns">
-      <button class="sh-btn red ripple-host" onclick="confirmYes()">削除する</button>
+      <button class="sh-btn red ripple-host" id="cfYes" onclick="confirmYes()">削除する</button>
       <button class="sh-btn gray ripple-host" onclick="closeConfirm()">キャンセル</button>
     </div>
   </div>
@@ -1534,7 +1534,8 @@ function render(){
   put('topSec',secCard(LOOSE,-1,'📍','フォルダに入っていない場所',top));
   put('regSec',secCard(REG,-2,'📌','登録場所フォルダ',reg));
   put('haiSec',secCard(HAI,-3,'📦','配達場所フォルダ',all.filter(([p])=>secOf(p)===HAI),
-    '<button class="fd-clr hai-load ripple-host" onclick="haiLoad()">📥 指定場所配達一覧から読み込む</button>'));
+    '<button class="fd-clr hai-load ripple-host" onclick="haiLoad()">📥 指定場所配達一覧から読み込む</button>'+
+    (haiRest().length?'<button class="fd-clr hai-load ripple-host" onclick="haiYama()">⛰ ぜんぶ「山の配達」にする（'+haiRest().length+'件）</button>':'')));
   // フォルダ：タップで開いて中身を見る
   // しまったフォルダ（f.hidden）は一覧に出さず、下の「しまったフォルダ」にまとめる
   const shown=folders.map((f,fi)=>[f,fi]).filter(([f])=>!f.hidden&&!f.trashed);
@@ -1901,15 +1902,41 @@ function haiPut(list){
   });
   let add=0,upd=0;
   es.forEach(e=>{
-    const p=hit.get(e);
+    const p=hit.get(e),oldAddr=p&&p.addr,oldName=p&&p.name;
     if(!p){places.push({name:e.n||e.a,addr:e.a,note:'',sp:e.p,hai:1,sh:e});add++;return;}
     let c=false;
     [['n','name'],['a','addr'],['p','sp']].forEach(([k,f])=>{if(p.sh[k]!==e[k]){p[f]=e[k];c=true;}});
-    p.sh=e;if(c)upd++;
+    p.sh=e;
+    if(c){
+      upd++;
+      // 山などに登録してあれば、登録場所フォルダのもとの場所も同じように直す
+      const m=places.find(x=>isReg(x)&&!folderOf(x)&&x.name===oldName&&nkAddr(x.addr)===nkAddr(oldAddr)&&fromReg(p,x));
+      if(m){m.name=p.name;m.addr=p.addr;m.sp=p.sp;}
+    }
   });
   openFolders=[HAI];saveOpen();save();render();
   document.getElementById('haiForm').classList.remove('show');document.getElementById('haiPw').value='';
   sFanfare();toast('📦 '+es.length+'件を読み込みました（新しい '+add+'件・直した '+upd+'件）');
+}
+// 配達場所フォルダの場所を、いっぺんに「山の配達」に登録する（詳細で1つずつ押すのと同じ）。
+//   もう「山の配達」か「指定場所」になっているものは、そのまま残す
+function haiRest(){return places.filter(p=>p.hai&&!folderOf(p)&&!p.yamaFrom);}
+function haiYama(){
+  const n=haiRest().length;if(!n)return;
+  document.getElementById('cfTitle').textContent=n+'件をぜんぶ「山の配達」にしますか？';
+  document.getElementById('cfSub').textContent='登録場所フォルダに入り、フォルダの「⛰ 山」から選べるようになります。配達場所フォルダの場所もそのまま残ります。';
+  const y=document.getElementById('cfYes');y.textContent='山の配達にする';y.className='sh-btn blue ripple-host';
+  confirmFn=()=>{
+    let c=0;
+    haiRest().forEach(p=>{
+      let m=regOf(p);
+      if(!m){m=regCopy(p);places.push(m);}
+      if(!m.yama){m.yama=1;c++;}
+      REGS.forEach(k=>{if(m[k])p[k+'From']=+m[k];else delete p[k+'From'];});
+    });
+    save();render();sFanfare();toast('⛰ '+c+'件を「山の配達」にしました');
+  };
+  document.getElementById('confirmModal').classList.add('show');sSelect();
 }
 /* ── 一覧で場所の名前を押すと、名前を変えられる ──
    マイクは使わない（マイクを使うと、スマホで聴いている音楽が止まるため） */
@@ -2114,6 +2141,7 @@ function askDelFolder(fi){
 function confirmYes(){const fn=confirmFn;closeConfirm(true);fn&&fn();}
 function closeConfirm(quiet){
   document.getElementById('confirmModal').classList.remove('show');
+  const y=document.getElementById('cfYes');y.textContent='削除する';y.className='sh-btn red ripple-host';   // 一括登録で変えた字と色をもどす
   confirmFn=null;if(!quiet)sClose();
 }
 document.getElementById('confirmModal').addEventListener('click',function(e){if(e.target===this)closeConfirm();});
