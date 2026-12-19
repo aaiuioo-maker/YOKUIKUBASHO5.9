@@ -1,27 +1,6 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<script>
-// =============================================================
-// 音が出なくなる対策：アプリを裏に回したり、ほかのアプリが音を使ったりして止まった
-//   音のしくみ（AudioContext）を、アプリに戻ったときや画面をさわったときに自動で再開する
-// =============================================================
-(function ccAudioKeep() {
-  const A = window.AudioContext || window.webkitAudioContext;
-  if (!A) return;
-  const list = [];
-  function Keep(...args) { const c = new A(...args); list.push(c); return c; }
-  Keep.prototype = A.prototype;
-  window.AudioContext = Keep;
-  if (window.webkitAudioContext) window.webkitAudioContext = Keep;
-  // 止まっていたら（suspended・interrupted など）再開する
-  const kick = () => list.forEach(c => { if (c.state !== 'running' && c.state !== 'closed') c.resume().catch(() => {}); });
-  ['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => addEventListener(ev, kick, true));
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
-  addEventListener('pageshow', kick);
-  addEventListener('focus', kick);
-})();
-</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -864,6 +843,7 @@ body{position:fixed;inset:0;width:100%}
         <button class="bk-btn imp ripple-host" onclick="document.getElementById('restoreInput').click()">📥 復元</button>
         <input type="file" id="restoreInput" accept=".json,application/json" onchange="importBackup(event)">
       </div>
+      <button class="add-btn ripple-host" id="seBtn" style="margin-top:-32px;margin-bottom:40px" onclick="toggleSe()">🔈 効果音：入</button>
     </div>
   </div>
 </div>
@@ -1143,9 +1123,32 @@ let actx=null;
 // iPhone で再生中の音楽が止まってしまう（iOS 16.4 以降の Safari で使える設定。近畿発の運賃表と同じ）
 function setAmbient(){try{if(navigator.audioSession)navigator.audioSession.type='ambient';}catch(_){}}
 setAmbient();
-function initAudio(){setAmbient();if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)()}
+// 音のしくみ（actx）は、効果音を鳴らすときだけ動かし、鳴り終わったら休ませる。
+//   アプリを開いたとき・戻ったとき・画面をさわっただけのときは動かさない（iPhone で再生中の音楽を止めないため）。
+//   止まっていたら、次に鳴らすときに動かし直す。「🔈 効果音」を切っているあいだは、まったく動かさない
+let seOn=true,acIdle=null;
+try{seOn=localStorage.getItem('map_se')!=='0';}catch(_){}
+function initAudio(){
+  if(!seOn)return null;
+  setAmbient();
+  if(!actx||actx.state==='closed')actx=new(window.AudioContext||window.webkitAudioContext)();
+  if(actx.state!=='running'){const c=actx;c.resume().catch(()=>{if(actx===c)actx=null;});}
+  clearTimeout(acIdle);
+  acIdle=setTimeout(()=>{if(actx&&actx.state==='running')actx.suspend().catch(()=>{});},3000);
+  return actx;
+}
+function toggleSe(){
+  seOn=!seOn;
+  try{localStorage.setItem('map_se',seOn?'1':'0');}catch(_){}
+  if(!seOn){clearTimeout(acIdle);if(actx)actx.close().catch(()=>{});actx=null;}
+  showSe();
+  if(seOn)sAdd();
+  toast(seOn?'🔈 効果音を入れました':'🔇 効果音を切りました');
+}
+function showSe(){document.getElementById('seBtn').textContent=seOn?'🔈 効果音：入':'🔇 効果音：切';}
+showSe();
 function tone(freq,dur,type,vol){
-  if(!actx)return;
+  if(!initAudio())return;
   const o=actx.createOscillator(),g=actx.createGain();
   o.connect(g);g.connect(actx.destination);
   o.type=type||'square';o.frequency.value=freq;
@@ -1160,7 +1163,7 @@ const sOpen   =()=>[523,587,659,784,880].forEach((f,i)=>setTimeout(()=>tone(f,.0
 const sAdd    =()=>{tone(659,.07,'square',.09);setTimeout(()=>tone(784,.07,'square',.09),70);setTimeout(()=>tone(1047,.13,'square',.09),140)};
 const sDel    =()=>tone(280,.13,'square',.09);
 const sErr    =()=>tone(200,.18,'square',.12);
-const sScroll =()=>tone(1046,.022,'square',.045);
+const sScroll =()=>actx&&tone(1046,.022,'square',.045);
 const sClose  =()=>tone(440,.08,'square',.07);
 const sBackup =()=>{tone(784,.07,'square',.09);setTimeout(()=>tone(880,.12,'square',.09),80)};
 
@@ -1206,7 +1209,7 @@ function opKey(d){
     if(started){close();return;}
     started=true;
     try{
-      initAudio();if(actx.state==='suspended')actx.resume();
+      initAudio();
       const t=actx.currentTime+.01;
       opTone(1046,t,.05,.06);opTone(1318,t+.06,.05,.06);                          // ピコッ
       for(let i=0;i<14;i++)opKey(.15+i*.095+Math.random()*.03);                    // カタカタ…
@@ -1224,7 +1227,6 @@ function opKey(d){
 /* ── Scroll sound ── */
 function setupScroll(el){
   let lastY=0,cnt=0,tick=false;
-document.addEventListener('pointerdown',initAudio,{once:true,capture:true});
   el.addEventListener('scroll',()=>{
     if(tick)return;tick=true;
     requestAnimationFrame(()=>{
@@ -4198,8 +4200,7 @@ window.CC_EXTRA = [...BLOCKS, ...MOBS, ...MC2, ...MC3, ...MC4, ...MC5];
   // 効果音（このアプリの音とは別に、自己紹介だけで使う）
   function tone(freq, dur, vol) {
     try {
-      if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
-      if (ac.state === 'suspended') ac.resume();
+      ac = initAudio(); if (!ac) return;   // 音のしくみは、アプリの効果音と同じものを使う
       const o = ac.createOscillator(), g = ac.createGain();
       o.connect(g); g.connect(ac.destination);
       o.type = 'square'; o.frequency.setValueAtTime(freq, ac.currentTime);
