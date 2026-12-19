@@ -306,9 +306,12 @@ body{position:fixed;inset:0;width:100%}
 /* 時間を指定した場所は、名前の上にもう1つ小さな吹き出しで時間を出す */
 .mv-when{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);background:#00796b;color:#fff;border-radius:8px;padding:2px 8px;font-size:12.5px;font-weight:800;line-height:1.35;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .mv-when::after{content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);border:5px solid transparent;border-bottom:0;border-top-color:#00796b}
+/* 13〜15時…17〜19時は、場所の名前と同じ（白い背景・黒い字・青いふち） */
+.mv-when.td{background:#fff;color:#222;border:1.5px solid var(--app-blue);padding:1px 7px}
+.mv-when.td::after{border-top-color:var(--app-blue)}
 .mv-when.t18{background:#f2c200;color:#222}.mv-when.t18::after{border-top-color:#f2c200}
 .mv-when.t19{background:#e02020}.mv-when.t19::after{border-top-color:#e02020}
-.mv-name.done .mv-when{background:#9a9aa2;color:#fff}.mv-name.done .mv-when::after{border-top-color:#9a9aa2}
+.mv-name.done .mv-when{background:#9a9aa2;color:#fff;border-color:#9a9aa2}.mv-name.done .mv-when::after{border-top-color:#9a9aa2}
 .leaflet-tooltip.mv-name{cursor:pointer}
 .leaflet-tooltip.mv-name small{display:block;font-size:10px;font-weight:600;color:#555;line-height:1.2;text-align:center;overflow:hidden;text-overflow:ellipsis}
 .leaflet-tooltip-top.mv-name:before{border-top-color:var(--app-blue)}
