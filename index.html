@@ -359,8 +359,6 @@ body{position:fixed;inset:0;width:100%}
 .det-row:last-child{border-bottom:none}
 .det-key{font-size:11px;font-weight:600;color:var(--app-hint);text-transform:uppercase;letter-spacing:.06em;min-width:44px;padding-top:2px}
 .det-val{font-size:14px;color:var(--app-text);flex:1;line-height:1.5}
-.det-map-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
-.det-map-row .sh-btn{padding:12px 2px;font-size:13px;white-space:nowrap}
 
 /* 追加シート：上から出す（キーボードに隠れない） */
 .overlay.top{align-items:flex-start}
@@ -1068,12 +1066,6 @@ body{position:fixed;inset:0;width:100%}
         <div class="det-key">コピー</div>
         <div class="det-val"><select class="det-sel" id="detCopy" onchange="copyToFolder(this.value)"></select></div>
       </div>
-    </div>
-    <div class="det-map-row">
-      <button class="sh-btn blue ripple-host" onclick="openMapDirect('apple')">Appleマップ</button>
-      <button class="sh-btn blue ripple-host" style="background:#ea4335" onclick="openMapDirect('google')">Googleマップ</button>
-      <button class="sh-btn blue ripple-host" style="background:#7b2fd0" onclick="openMapDirect('yahoo')">Yahoo!マップ</button>
-      <button class="sh-btn blue ripple-host" style="background:#00796b" onclick="openMapDirect('copy')">ゼンリン住宅地図コピー</button>
     </div>
     <div class="sh-btns">
       <button class="sh-btn gray ripple-host" style="color:var(--app-blue)" onclick="editFromDetail()">名前・住所を編集</button>
@@ -2520,10 +2512,6 @@ function copyText(s){
   };
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(s).catch(fallback);
   else fallback();
-}
-function openMapDirect(type){
-  if(detIdx<0)return;
-  goMap(type,places[detIdx]);
 }
 document.getElementById('detailModal').addEventListener('click',function(e){if(e.target===this){closeDetail();}});
 // 下から出る画面（詳細・アイコン選び）は下に、上から出る画面（場所を追加・フォルダを作る）は上に
