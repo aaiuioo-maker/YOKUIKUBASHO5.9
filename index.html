@@ -233,7 +233,7 @@ body{position:fixed;inset:0;width:100%}
 .fd.drag-in{overflow:visible}
 .fd.drop-on{box-shadow:0 0 0 2.5px var(--app-blue)}
 .fd.drop-on .fd-head{background:#eef4ff}
-#topSec.drop-on #placeList{outline:2.5px dashed var(--app-blue);outline-offset:3px;border-radius:12px}
+#topSec.drop-on .fd{outline:2.5px dashed var(--app-blue);outline-offset:3px;border-radius:12px}
 .fd-handle{margin:-10px -4px -10px -6px}
 .add-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .drag-tip{font-size:11px;color:var(--app-hint);text-align:center;margin:8px 0 18px}
@@ -841,13 +841,9 @@ body{position:fixed;inset:0;width:100%}
 
   <!-- スクロール領域 -->
   <div class="scroll-area" id="scrollArea">
-    <div class="sec" id="topSec">
-      <div class="sec-lbl">フォルダに入っていない場所</div>
-      <div id="placeList"></div>
-    </div>
-
     <div class="sec" style="margin-top:10px">
       <div id="folderList"></div>
+      <div id="topSec"></div>
       <div class="add-row">
         <button class="add-btn ripple-host" onclick="toggleForm('')">
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -856,6 +852,7 @@ body{position:fixed;inset:0;width:100%}
         <button class="add-btn ripple-host" onclick="openFolderForm()">📁 フォルダを作る</button>
       </div>
       <button class="add-btn ripple-host" style="margin-top:8px" onclick="openBulk()">📷 画像からまとめて登録</button>
+      <div id="regSec" style="margin-top:10px"></div>
       <div id="hiddenSec"></div>
       <div id="trashSec"></div>
     </div>
@@ -1224,10 +1221,10 @@ function opKey(d){
 })();
 
 /* ── Start ── */
-document.addEventListener('pointerdown',initAudio,{once:true,capture:true});
 /* ── Scroll sound ── */
 function setupScroll(el){
   let lastY=0,cnt=0,tick=false;
+document.addEventListener('pointerdown',initAudio,{once:true,capture:true});
   el.addEventListener('scroll',()=>{
     if(tick)return;tick=true;
     requestAnimationFrame(()=>{
@@ -1259,6 +1256,11 @@ try{openFolders=JSON.parse(localStorage.getItem(FOPEN)||'[]')||[]}catch(_){openF
 function saveFolders(){localStorage.setItem(FKEY,JSON.stringify(folders))}
 function saveOpen(){try{localStorage.setItem(FOPEN,JSON.stringify(openFolders))}catch(_){}}
 function folderOf(p){return p.folder&&folders.some(f=>f.id===p.folder)?p.folder:''}
+// フォルダに入っていない場所も、開け閉めできる1つのフォルダのように出す（openFolders に入れる名前）
+const LOOSE='__loose',REG='__reg';
+// 登録場所フォルダ：定時・随時の区を付けた場所（もとの場所）がここに入る。ふつうのフォルダには写しだけを入れる
+const isReg=p=>!!(p.ku||p.zui);
+function secOf(p){return folderOf(p)||(isReg(p)?REG:LOOSE);}
 function folderOptions(){
   return '<option value="">フォルダに入れない</option>'+folders.filter(f=>!f.hidden&&!f.trashed).map(f=>`<option value="${esc(f.id)}">📁 ${esc(f.name)}</option>`).join('');
 }
@@ -1412,7 +1414,7 @@ function rowsHTML(list){
       <span class="pi-num${timeCls(p.time)}">${n+1}</span>
       <div class="pi-body">
         <div class="pi-name${nameCls(p.name)}">${esc(p.name)}${p.note?`<span class="pi-note">${esc(p.note)}</span>`:''}</div>
-        <div class="pi-addr">${p.ku?`<span class="pi-time ku k${+p.ku}">${+p.ku}区</span>`:''}${p.zui?`<span class="pi-time zui k${+p.zui}">随${+p.zui}</span>`:''}${timeBadge(p.time)}${esc(p.addr)}</div>
+        <div class="pi-addr">${p.ku||p.kuFrom?`<span class="pi-time ku k${+(p.ku||p.kuFrom)}">${+(p.ku||p.kuFrom)}区</span>`:''}${p.zui||p.zuiFrom?`<span class="pi-time zui k${+(p.zui||p.zuiFrom)}">随${+(p.zui||p.zuiFrom)}</span>`:''}${timeBadge(p.time)}${esc(p.addr)}</div>
       </div>
       <button class="pi-mic" type="button" aria-label="名前を声で変える" onclick="event.stopPropagation();openRename(${i})">🎤</button>
       <button class="pi-arr" type="button" onclick="event.stopPropagation();openDetail(${i})">詳細</button>
@@ -1420,18 +1422,34 @@ function rowsHTML(list){
   `).join('')+'</div>';
 }
 function render(){
+  if(regFix())save();
   // 開いているフォルダの一覧がどこまでスクロールしていたかを覚えておき、描き直したあとに戻す
   const prevList=document.querySelector('.fd.open .fd-body > .place-list');
   const prevKey=prevList?prevList.closest('.fd').dataset.f:null,prevTop=prevList?prevList.scrollTop:0;
   // 開いているのは1つのフォルダだけ。閉じたフォルダの場所は選択を外す
   if(openFolders.length>1)openFolders=openFolders.slice(-1);
-  if(sel>=0&&places[sel]&&folderOf(places[sel])&&!openFolders.includes(folderOf(places[sel])))sel=-1;
+  if(sel>=0&&places[sel]&&!openFolders.includes(secOf(places[sel])))sel=-1;
   const all=places.map((p,i)=>[p,i]);
-  // よく行く場所（フォルダに入っていないもの）は常に表示
-  // フォルダ単位で使うので、フォルダに入っていない場所があるときだけ上に出す
-  const top=all.filter(([p])=>!folderOf(p));
-  document.getElementById('topSec').style.display=top.length?'':'none';
-  document.getElementById('placeList').innerHTML=top.length?rowsHTML(top):'';
+  // 登録場所フォルダと、フォルダに入っていない場所：ふだんは閉じておき、押すと開く（場所があるときだけ出す）
+  const secCard=(key,no,icon,name,list)=>{
+    if(!list.length)return '';
+    const o=openFolders.includes(key);
+    return `<div class="fd${o?' open':''}" data-f="${no}">
+      <div class="fd-head ripple-host" onclick="toggleOpen('${key}')">
+        <div class="fd-ic">${icon}</div>
+        <div class="fd-name"${[...name].length>10?' style="font-size:12.5px"':''}>${name}</div>
+        <span class="fd-cnt">${list.length}件</span>
+        <span class="fd-chev">›</span>
+      </div>
+      <div class="fd-body">${o?rowsHTML(list):''}</div>
+    </div>`;
+  };
+  const reg=all.filter(([p])=>secOf(p)===REG).sort(([a],[b])=>(+a.ku||9)-(+b.ku||9)||(+a.zui||9)-(+b.zui||9));
+  const top=all.filter(([p])=>secOf(p)===LOOSE);
+  // 登録場所フォルダは、下のほう（「画像からまとめて登録」の下）に置く
+  const put=(id,h)=>{document.getElementById(id).innerHTML=h?'<div class="fd-list">'+h+'</div>':'';};
+  put('topSec',secCard(LOOSE,-1,'📍','フォルダに入っていない場所',top));
+  put('regSec',secCard(REG,-2,'📌','登録場所フォルダ',reg));
   // フォルダ：タップで開いて中身を見る
   // しまったフォルダ（f.hidden）は一覧に出さず、下の「しまったフォルダ」にまとめる
   const shown=folders.map((f,fi)=>[f,fi]).filter(([f])=>!f.hidden&&!f.trashed);
@@ -1527,8 +1545,8 @@ function renderTrash(trashed,all){
 }
 
 /* ── Folders ── */
-function toggleFolder(fi){
-  const id=folders[fi].id;
+function toggleFolder(fi){toggleOpen(folders[fi].id);}
+function toggleOpen(id){
   const opening=!openFolders.includes(id);
   if(!opening){openFolders=openFolders.filter(x=>x!==id);sClose();}
   else{openFolders=[id];sel=-1;sSelect();}
@@ -1579,8 +1597,8 @@ function addFolder(){
   closeFolderForm();sAdd();toast('📁 '+name+' を作りました');
 }
 /* ── 定時集荷の区（1〜7区） ──
-   場所の詳細で「定時集荷」の区を付けておく（p.ku）。一覧に区の印が出る。
-   前に区を選んで作ったフォルダの場所は kuFrom に区を覚えている */
+   場所の詳細で区を付けると（定時 p.ku・随時 p.zui）、もとの場所が「登録場所フォルダ」に入る。
+   ふつうのフォルダにあるのは写しで、kuFrom・zuiFrom に区を覚えている */
 const KU_MAX=7;
 // フォルダに呼び出したコピー（kuFrom がある場所）で直したことは、もとの場所（その区の場所）にも覚えておく。
 //   次の日にまた呼び出したとき、直したピンの位置・備考・名前・アイコンがそのまま出る
@@ -1589,7 +1607,8 @@ function kuSync(p,key){
   if(!p||!(p.kuFrom||p.zuiFrom))return;
   const nk=a=>(a||'').replace(/[\s　]+/g,'');
   const k=nk(key===undefined?p.addr:key);
-  const m=places.find(x=>x!==p&&nk(x.addr)===k&&(p.kuFrom?+x.ku===+p.kuFrom:+x.zui===+p.zuiFrom));
+  const ms=places.filter(x=>x!==p&&nk(x.addr)===k&&(p.kuFrom?+x.ku===+p.kuFrom:+x.zui===+p.zuiFrom));
+  const m=ms.find(x=>x.name===p.name)||(ms.length===1?ms[0]:null);   // 同じ住所に何件もあるときは、名前が同じものだけ
   if(!m)return;
   ['name','addr','time','note','icon','geo'].forEach(f=>{
     if(p[f]===undefined||p[f]===''){delete m[f];}else m[f]=JSON.parse(JSON.stringify(p[f]));
@@ -1597,7 +1616,7 @@ function kuSync(p,key){
 }
 // 詳細画面の「定時集荷」：押すとその区になる（もう一度押すと外れる）
 function showDetKu(){
-  const p=places[detIdx];
+  const p=places[detIdx]?regOf(places[detIdx]):null;   // 区は、もとの場所に付いているものを出す
   let h='';
   for(let n=1;n<=KU_MAX;n++)h+=`<button type="button" class="ku-btn k${n}${p&&+p.ku===n?' on':''}" onclick="setDetKu(${n})">${n}</button>`;
   document.getElementById('detKu').innerHTML=h;
@@ -1605,35 +1624,60 @@ function showDetKu(){
   for(let n=1;n<=KU_MAX;n++)z+=`<button type="button" class="ku-btn k${n}${p&&+p.zui===n?' on':''}" onclick="setDetZui(${n})">${n}</button>`;
   document.getElementById('detZui').innerHTML=z;
 }
-// 詳細画面の「随時集荷」：よく出る随時集荷の場所に区を付けておく（p.zui）。区のフォルダの「🔔 随時」から選んで入れられる
-function setDetZui(n){
-  const p=places[detIdx];if(!p)return;
-  if(+p.zui===n)delete p.zui;else p.zui=n;
-  save();render();showDetKu();
-  if(p.zui){sAdd();toast(p.name+' を 随時集荷 '+n+'区 にしました');}
-  else{sCursor();toast(p.name+' の随時の区を外しました');}
+const nkAddr=a=>(a||'').replace(/[\s　]+/g,'');
+const sameReg=(x,p)=>x!==p&&isReg(x)&&!folderOf(x)&&x.name===p.name&&nkAddr(x.addr)===nkAddr(p.addr);
+// 場所 p の「もとの場所」（登録場所フォルダにあるもの）を探す。無ければ null
+function regOf(p){
+  if(isReg(p)&&!folderOf(p))return p;
+  const same=places.find(x=>sameReg(x,p));
+  if(same)return same;
+  const c=places.filter(x=>x!==p&&isReg(x)&&!folderOf(x)&&nkAddr(x.addr)===nkAddr(p.addr)&&
+    ((p.kuFrom&&+x.ku===+p.kuFrom)||(p.zuiFrom&&+x.zui===+p.zuiFrom)));
+  return c.length===1?c[0]:null;
 }
+// 登録場所フォルダに入れる「もとの場所」を、p の写しから作る
+function regCopy(p){
+  const m=JSON.parse(JSON.stringify(p));
+  ['folder','done','kuFrom','zuiFrom'].forEach(k=>delete m[k]);
+  return m;
+}
+// ふつうのフォルダの中に、区の付いた場所があれば、もとの場所を登録場所フォルダへ移し、フォルダには写しを残す。
+//   同じ名前・同じ住所の場所がもう登録してあれば、1つにまとめる。変えたら true
+function regFix(){
+  let ch=false;
+  places.filter(p=>isReg(p)&&p.folder).forEach(p=>{
+    ch=true;
+    if(!folderOf(p)){delete p.folder;return;}   // フォルダがもう無い
+    const ok=(a,b)=>!a||!b||+a===+b;
+    const m=places.find(x=>sameReg(x,p)&&ok(x.ku,p.ku)&&ok(x.zui,p.zui));
+    if(m){if(p.ku)m.ku=p.ku;if(p.zui)m.zui=p.zui;}
+    else places.push(regCopy(p));
+    ['ku','zui'].forEach(k=>{if(p[k])p[k+'From']=+p[k];delete p[k];});
+  });
+  return ch;
+}
+// 詳細画面で区を押したとき：もとの場所に区を付け外しする。まだ登録していなければ、登録場所フォルダに作る
+function setReg(k,n,label){
+  const p=places[detIdx];if(!p)return;
+  let m=regOf(p);
+  const isNew=!m;
+  if(!m){if(folderOf(p)){m=regCopy(p);places.push(m);}else m=p;}
+  if(+m[k]===n)delete m[k];else m[k]=n;
+  const on=!!m[k],left=isReg(m);
+  if(m!==p){
+    ['ku','zui'].forEach(f=>{if(m[f])p[f+'From']=+m[f];else delete p[f+'From'];});
+    if(!left){const i=places.indexOf(m);places.splice(i,1);if(detIdx>i)detIdx--;if(sel>i)sel--;else if(sel===i)sel=-1;}
+  }else{openFolders=[secOf(p)];saveOpen();sel=detIdx;}
+  save();render();showDetKu();
+  if(on){sAdd();toast(p.name+' を '+label+' '+n+'区 にしました'+(isNew?'（登録場所フォルダに入れました）':''));}
+  else{sCursor();toast(p.name+' の'+label+'の区を外しました'+(left?'':'（登録場所フォルダから外しました）'));}
+}
+function setDetKu(n){setReg('ku',n,'定時集荷');}
+function setDetZui(n){setReg('zui',n,'随時集荷');}
 /* ── 随時集荷を選んで呼び出す ──
    区で作ったフォルダ（f.ku）なら、その区の随時集荷の場所を一覧にして、押したものだけをコピーして入れる */
 let zuiFi=-1,zuiSel=new Set(),zuiKind='zui';   // zuiKind：ku＝定時集荷の一覧、zui＝随時集荷の一覧
-// 定時・随時の区を付けた場所（もとの場所）は、入っているフォルダがゴミ箱にあっても一覧に出す。
-//   同じ住所で同じ区の場所がほかにあれば、ゴミ箱のほうは出さない（2つ並ばないように）
-const addrKey=p=>(p.addr||'').replace(/[\s　]+/g,'')||p.name;
-function inTrash(p){return !!p.folder&&folders.some(f=>f.id===p.folder&&f.trashed);}
-function zuiMasters(n,kind){
-  const k=kind||'zui',all=places.filter(p=>+p[k]===n),live=all.filter(p=>!inTrash(p));
-  const have=new Set(live.map(addrKey));
-  return live.concat(all.filter(p=>{if(!inTrash(p)||have.has(addrKey(p)))return false;have.add(addrKey(p));return true;}));
-}
-// フォルダを完全に消すときに残す場所：定時・随時の区を付けた場所。同じ住所・同じ区の場所がほかに残っていれば、残さなくてよい
-function keepOnPurge(fid){
-  const rest=places.filter(p=>p.folder!==fid),keep=[];
-  places.filter(p=>p.folder===fid&&(p.ku||p.zui)).forEach(p=>{
-    const dup=rest.concat(keep).some(x=>addrKey(x)===addrKey(p)&&(!p.ku||+x.ku===+p.ku)&&(!p.zui||+x.zui===+p.zui));
-    if(!dup)keep.push(p);
-  });
-  return keep;
-}
+function zuiMasters(n,kind){return places.filter(p=>+p[kind||'zui']===n);}   // もとの場所は、いつも登録場所フォルダにある
 function zuiKus(fi){
   const f=folders[fi];
   const ks=f&&Array.isArray(f.ku)&&f.ku.length?f.ku:[1,2,3,4,5,6,7];
@@ -1685,13 +1729,6 @@ function zuiAdd(){
   save();render();
   document.getElementById('zuiForm').classList.remove('show');
   sAdd();toast((zuiKind==='ku'?'🕘 '+f.name+' に定時集荷 ':'🔔 '+f.name+' に随時集荷 ')+n+' 件を入れました');
-}
-function setDetKu(n){
-  const p=places[detIdx];if(!p)return;
-  if(+p.ku===n)delete p.ku;else p.ku=n;
-  save();render();showDetKu();
-  if(p.ku){sAdd();toast(p.name+' を 定時集荷 '+n+'区 にしました');}
-  else{sCursor();toast(p.name+' の区を外しました');}
 }
 /* ── 一覧から場所の名前を声で変える（🎤） ── */
 let rnIdx=-1,rnRec=null;
@@ -1920,19 +1957,17 @@ function bulkAdd(){
 let confirmFn=null;
 function askDelFolder(fi){
   const f=folders[fi];
-  const k=keepOnPurge(f.id).length,n=places.filter(p=>p.folder===f.id).length-k;
+  const n=places.filter(p=>p.folder===f.id).length;
   document.getElementById('cfTitle').textContent='フォルダ「'+f.name+'」を完全に消しますか？';
-  document.getElementById('cfSub').textContent=(n?'中に入っている '+n+' 件の場所も一緒に消えます。':k?'':'中に場所は入っていません。')+(k?'定時・随時を付けた '+k+' 件は、消さずに「フォルダに入っていない場所」に残します。':'')+'\nもう元には戻せません。';
+  document.getElementById('cfSub').textContent=(n?'中に入っている '+n+' 件の場所も一緒に消えます。':'中に場所は入っていません。')+(n?'（登録場所フォルダの場所は消えません）':'')+'\nもう元には戻せません。';
   confirmFn=()=>{
     const cur=sel>=0?places[sel]:null;
-    const keep=keepOnPurge(f.id);
-    places=places.filter(p=>p.folder!==f.id||keep.includes(p));
-    keep.forEach(p=>{delete p.folder;delete p.done;});
+    places=places.filter(p=>p.folder!==f.id);
     folders=folders.filter(x=>x.id!==f.id);
     openFolders=openFolders.filter(x=>x!==f.id);
     sel=cur?places.indexOf(cur):-1;
     save();saveFolders();saveOpen();render();
-    sDel();toast('📁 '+f.name+' を削除しました'+(keep.length?'（定時・随時の '+keep.length+' 件は残しました）':''));
+    sDel();toast('📁 '+f.name+' を削除しました');
   };
   document.getElementById('confirmModal').classList.add('show');
   sSelect();
@@ -2028,8 +2063,8 @@ function dragUpdate(){
   if(d.kind==='place'){
     const el=document.elementFromPoint(d.x,d.y);
     const fd=el&&el.closest('.fd');
-    if(fd&&!fd.contains(d.row))drop={folder:folders[+fd.dataset.f].id,el:fd};
-    else if(!fd&&d.src&&el&&el.closest('#topSec'))drop={folder:'',el:document.getElementById('topSec')};
+    if(fd&&+fd.dataset.f>=0&&!fd.contains(d.row))drop={folder:folders[+fd.dataset.f].id,el:fd};
+    else if(d.src&&el&&el.closest('#topSec'))drop={folder:'',el:document.getElementById('topSec')};
   }
   const pe=d.drop&&d.drop.el,ne=drop&&drop.el;
   if(pe!==ne){pe&&pe.classList.remove('drop-on');if(ne){ne.classList.add('drop-on');sCursor();}}
@@ -2111,7 +2146,7 @@ function openDetail(i){
   else{nr.style.display='none';}
   showDetTime();showDetKu();
   const ds=document.getElementById('detFolder');
-  ds.innerHTML=folderOptions();ds.value=folderOf(p);
+  ds.innerHTML=isReg(p)?folderOptions().replace('フォルダに入れない','📌 登録場所フォルダ'):folderOptions();ds.value=folderOf(p);
   const dc=document.getElementById('detCopy');
   dc.innerHTML='<option value="-">別のフォルダにコピー…</option>'+folderOptions().replace('フォルダに入れない','よく行く場所（フォルダの外）');dc.value='-';
   document.getElementById('detailModal').classList.add('show');
@@ -2126,7 +2161,7 @@ function delFromDetail(){
   if(detIdx<0)return;
   const p=places[detIdx];
   document.getElementById('cfTitle').textContent='「'+p.name+'」を本当に消しますか？';
-  document.getElementById('cfSub').textContent='消すと元に戻せません。';
+  document.getElementById('cfSub').textContent=(isReg(p)?'定時・随時の一覧からも消えます。\n':'')+'消すと元に戻せません。';
   confirmFn=()=>{
     const i=places.indexOf(p);if(i<0)return;
     places.splice(i,1);
@@ -2142,7 +2177,7 @@ function copyToFolder(fid){
   if(detIdx<0||fid==='-')return;
   const q=JSON.parse(JSON.stringify(places[detIdx]));
   if(fid)q.folder=fid;else delete q.folder;
-  q.done=false;delete q.ku;delete q.zui;   // コピーは区のもとの場所にしない
+  q.done=false;['ku','zui'].forEach(k=>{if(q[k])q[k+'From']=+q[k];delete q[k];});   // コピーは区のもとの場所にしない
   places.splice(detIdx+1,0,q);
   if(sel>detIdx)sel++;
   save();render();sAdd();dc.value='-';
@@ -2668,7 +2703,7 @@ function addPlace(){
   const name=document.getElementById('fName').value.trim()||addr;
   if(!addr){sErr();toast('住所を入力してください');return;}
   const fid=document.getElementById('fFolder').value;
-  if(fid){openFolders=[fid];saveOpen();}
+  openFolders=[fid||(editIdx>=0&&isReg(places[editIdx])?REG:LOOSE)];saveOpen();
   if(editIdx>=0){
     // 編集：名前・住所・入れ先・アイコンを書き換える（住所が変われば地図の位置は探し直す）
     const p=places[editIdx];
@@ -2731,7 +2766,7 @@ function importBackup(e){
 function confirmRestore(){
   if(!pendingRestore)return;
   places=pendingRestore.places;folders=pendingRestore.folders;pendingRestore=null;
-  openFolders=openFolders.filter(id=>folders.some(f=>f.id===id));
+  openFolders=openFolders.filter(id=>id===LOOSE||id===REG||folders.some(f=>f.id===id));
   sel=-1;save();saveFolders();saveOpen();render();closeRestore();
   sFanfare();toast(places.length+'件を復元しました');
 }
