@@ -158,6 +158,7 @@ body{position:fixed;inset:0;width:100%}
 .pi-time.t18{background:#f2c200;color:#222}
 .pi-time.tx{background:#5a6270}
 /* 昼の5つの時間の色：--tb は薄い背景、--tl はふち。字はどれも黒 */
+.ham{--tb:#e6d8c3;--tl:#94764a}
 .h13{--tb:#cfe6ff;--tl:#4a95dc}
 .h14{--tb:#d2f2cd;--tl:#4fa845}
 .h15{--tb:#e5d6fb;--tl:#9468dc}
@@ -299,7 +300,7 @@ body{position:fixed;inset:0;width:100%}
 /* 配達時間を指定した場所のピン：18-20 はオレンジ、19-21 は緑（指定なしは青のまま） */
 .mv-pin.t18{background:#f2c200;color:#222}
 /* 地図の吹き出しの「時間指定」 */
-.mv-tm{display:grid;grid-template-columns:repeat(4,1fr);align-items:center;gap:5px;margin:0 0 8px;font-size:12px;color:#444}
+.mv-tm{display:grid;grid-template-columns:repeat(3,1fr);align-items:center;gap:5px;margin:0 0 8px;font-size:12px;color:#444}
 .mv-tm span{grid-column:1/-1}
 .mv-tm button{border:1.5px solid #c4c4cc;background:#fff;border-radius:8px;padding:6px 0;font-size:12px;white-space:nowrap;font-weight:700;font-family:inherit;cursor:pointer;color:#444}
 .mv-tm button.on{background:var(--app-blue);border-color:var(--app-blue);color:#fff}
@@ -450,6 +451,10 @@ body{position:fixed;inset:0;width:100%}
 /* 区の色：1青・2赤・3緑・4紫・5オレンジ・6水色・7黄色 */
 .k1{--kc:#1e5bd8;--kt:#fff}.k2{--kc:#d93025;--kt:#fff}.k3{--kc:#1e9e45;--kt:#fff}.k4{--kc:#8e3fc9;--kt:#fff}
 .k5{--kc:#f07d0e;--kt:#fff}.k6{--kc:#2bb6e8;--kt:#fff}.k7{--kc:#f5c800;--kt:#3a2e00}
+/* 山：山の配達は茶色、指定場所は灰色 */
+.k8{--kc:#7a4a21;--kt:#fff}.k9{--kc:#55606e;--kt:#fff}
+.ku-pick.small.yama{grid-template-columns:repeat(2,1fr);gap:6px}
+.fd-clr.yama{background:#f1e6da;color:#7a4a21}
 .ku-btn[class*=" k"],.ku-pick.zui .ku-btn[class*=" k"]{border-color:var(--kc);color:var(--kc)}
 .k7.ku-btn,.ku-pick.zui .k7.ku-btn{color:#9a7c00}
 .ku-btn[class*=" k"].on,.ku-pick.zui .ku-btn[class*=" k"].on{background:var(--kc);border-color:var(--kc);color:var(--kt)}
@@ -920,7 +925,7 @@ body{position:fixed;inset:0;width:100%}
           <div class="tm-line">
             <button type="button" class="tm-btn t18" data-t="18-20" onclick="pickTime('18-20')">18〜20時</button>
             <button type="button" class="tm-btn t19" data-t="19-21" onclick="pickTime('19-21')">19〜21時</button>
-            <input id="fTime" type="text" placeholder="例：午前中、裏口から" oninput="typeTime(this.value)">
+            <input id="fTime" type="text" placeholder="例：裏口から" oninput="typeTime(this.value)">
           </div>
         </div>
         <div class="ff">
@@ -1093,6 +1098,10 @@ body{position:fixed;inset:0;width:100%}
       <div class="det-row" style="align-items:center">
         <div class="det-key" style="padding-top:0">随時集荷</div>
         <div class="det-val"><div class="ku-pick small zui" id="detZui"></div></div>
+      </div>
+      <div class="det-row" style="align-items:center">
+        <div class="det-key" style="padding-top:0">山</div>
+        <div class="det-val"><div class="ku-pick small yama" id="detYama"></div></div>
       </div>
       <div class="det-row" id="detNoteRow">
         <div class="det-key">メモ</div>
@@ -1296,7 +1305,7 @@ const LOOSE='__loose',REG='__reg';
 // 登録場所フォルダ：定時・随時の区を付けた場所（もとの場所）がここに入る。ふつうのフォルダには写しだけを入れる
 // お気に入りのフォルダ：名前に「お気に入り」かハートが入っているもの、アイコンがハートのもの
 const isFav=f=>/お気に入り|おきにいり|[❤♥♡💙💚💛🧡💜🖤🤍🤎💕💖💗💓💞💝💘🩷🩵🩶]/u.test((f.name||'')+(f.icon||''));
-const isReg=p=>!!(p.ku||p.zui);
+const isReg=p=>!!(p.ku||p.zui||p.yama);
 function secOf(p){return folderOf(p)||(isReg(p)?REG:LOOSE);}
 function folderOptions(){
   return '<option value="">フォルダに入れない</option>'+folders.filter(f=>!f.hidden&&!f.trashed).map(f=>`<option value="${esc(f.id)}">📁 ${esc(f.name)}</option>`).join('');
@@ -1451,7 +1460,7 @@ function rowsHTML(list){
       <span class="pi-num${timeCls(p.time)}">${n+1}</span>
       <div class="pi-body">
         <div class="pi-name${nameCls(p.name)}"><span class="pi-nm" role="button" aria-label="名前を変える" onclick="event.stopPropagation();openRename(${i})">${esc(p.name)}</span>${p.note?`<span class="pi-note">${esc(p.note)}</span>`:''}</div>
-        <div class="pi-addr">${p.ku||p.kuFrom?`<span class="pi-time ku k${+(p.ku||p.kuFrom)}">${+(p.ku||p.kuFrom)}区</span>`:''}${p.zui||p.zuiFrom?`<span class="pi-time zui k${+(p.zui||p.zuiFrom)}">随${+(p.zui||p.zuiFrom)}</span>`:''}${timeBadge(p.time)}${esc(p.addr)}</div>
+        <div class="pi-addr">${p.ku||p.kuFrom?`<span class="pi-time ku k${+(p.ku||p.kuFrom)}">${+(p.ku||p.kuFrom)}区</span>`:''}${p.zui||p.zuiFrom?`<span class="pi-time zui k${+(p.zui||p.zuiFrom)}">随${+(p.zui||p.zuiFrom)}</span>`:''}${p.yama||p.yamaFrom?`<span class="pi-time ku k${7+ +(p.yama||p.yamaFrom)}">${YAMA[+(p.yama||p.yamaFrom)]}</span>`:''}${timeBadge(p.time)}${esc(p.addr)}</div>
       </div>
       <button class="pi-arr" type="button" onclick="event.stopPropagation();openDetail(${i})">詳細</button>
     </div>
@@ -1480,7 +1489,7 @@ function render(){
       <div class="fd-body">${o?rowsHTML(list):''}</div>
     </div>`;
   };
-  const reg=all.filter(([p])=>secOf(p)===REG).sort(([a],[b])=>(+a.ku||9)-(+b.ku||9)||(+a.zui||9)-(+b.zui||9));
+  const reg=all.filter(([p])=>secOf(p)===REG).sort(([a],[b])=>(+a.ku||9)-(+b.ku||9)||(+a.zui||9)-(+b.zui||9)||(+a.yama||9)-(+b.yama||9));
   const top=all.filter(([p])=>secOf(p)===LOOSE);
   // 登録場所フォルダは、下のほう（「画像からまとめて登録」の下）に置く
   const put=(id,h)=>{document.getElementById(id).innerHTML=h?'<div class="fd-list">'+h+'</div>':'';};
@@ -1512,6 +1521,7 @@ function render(){
           <button class="add-btn ripple-host" onclick="toggleForm(folders[${fi}].id)">＋ 追加</button>
           ${teiBtn(fi)}
           ${zuiBtn(fi)}
+          ${yamaBtn(fi)}
           <button class="fd-clr ripple-host" onclick="openBulk(folders[${fi}].id)">📷 画像から</button>
           <div class="fd-acts2">
           ${items.some(([p])=>p.done)?`<button class="fd-clr ripple-host" onclick="clearDone(${fi})">✓を外す</button>`:''}
@@ -1638,14 +1648,21 @@ function addFolder(){
    場所の詳細で区を付けると（定時 p.ku・随時 p.zui）、もとの場所が「登録場所フォルダ」に入る。
    ふつうのフォルダにあるのは写しで、kuFrom・zuiFrom に区を覚えている */
 const KU_MAX=7;
+// 登録の種類：定時（ku）・随時（zui）・山（yama）。山は区のかわりに「山の配達」「指定場所」の2つ（p.yama は 1 か 2）
+const YAMA=[null,'山の配達','指定場所'];
+const REGS=['ku','zui','yama'];
+const regName=(k,n)=>k==='yama'?YAMA[n]:n+'区';
+const regCol=(k,n)=>'k'+(k==='yama'?7+n:n);
+// 写し p が、もとの場所 x と同じ区（山なら同じ項目）か
+const fromReg=(p,x)=>REGS.some(k=>p[k+'From']&&+x[k]===+p[k+'From']);
 // フォルダに呼び出したコピー（kuFrom がある場所）で直したことは、もとの場所（その区の場所）にも覚えておく。
 //   次の日にまた呼び出したとき、直したピンの位置・備考・名前・アイコンがそのまま出る
 //   key：もとの場所を探す住所（住所を書きかえたときは、書きかえる前の住所を渡す）
 function kuSync(p,key){
-  if(!p||!(p.kuFrom||p.zuiFrom))return;
+  if(!p||!(p.kuFrom||p.zuiFrom||p.yamaFrom))return;
   const nk=a=>(a||'').replace(/[\s　]+/g,'');
   const k=nk(key===undefined?p.addr:key);
-  const ms=places.filter(x=>x!==p&&nk(x.addr)===k&&(p.kuFrom?+x.ku===+p.kuFrom:+x.zui===+p.zuiFrom));
+  const ms=places.filter(x=>x!==p&&nk(x.addr)===k&&(p.kuFrom?+x.ku===+p.kuFrom:p.zuiFrom?+x.zui===+p.zuiFrom:+x.yama===+p.yamaFrom));
   const m=ms.find(x=>x.name===p.name)||(ms.length===1?ms[0]:null);   // 同じ住所に何件もあるときは、名前が同じものだけ
   if(!m)return;
   ['name','addr','time','note','icon','geo'].forEach(f=>{
@@ -1661,6 +1678,7 @@ function showDetKu(){
   let z='';
   for(let n=1;n<=KU_MAX;n++)z+=`<button type="button" class="ku-btn k${n}${p&&+p.zui===n?' on':''}" onclick="setDetZui(${n})">${n}</button>`;
   document.getElementById('detZui').innerHTML=z;
+  document.getElementById('detYama').innerHTML=[1,2].map(n=>`<button type="button" class="ku-btn k${7+n}${p&&+p.yama===n?' on':''}" onclick="setDetYama(${n})">${YAMA[n]}</button>`).join('');
 }
 const nkAddr=a=>(a||'').replace(/[\s　]+/g,'');
 const sameReg=(x,p)=>x!==p&&isReg(x)&&!folderOf(x)&&x.name===p.name&&nkAddr(x.addr)===nkAddr(p.addr);
@@ -1669,14 +1687,13 @@ function regOf(p){
   if(isReg(p)&&!folderOf(p))return p;
   const same=places.find(x=>sameReg(x,p));
   if(same)return same;
-  const c=places.filter(x=>x!==p&&isReg(x)&&!folderOf(x)&&nkAddr(x.addr)===nkAddr(p.addr)&&
-    ((p.kuFrom&&+x.ku===+p.kuFrom)||(p.zuiFrom&&+x.zui===+p.zuiFrom)));
+  const c=places.filter(x=>x!==p&&isReg(x)&&!folderOf(x)&&nkAddr(x.addr)===nkAddr(p.addr)&&fromReg(p,x));
   return c.length===1?c[0]:null;
 }
 // 登録場所フォルダに入れる「もとの場所」を、p の写しから作る
 function regCopy(p){
   const m=JSON.parse(JSON.stringify(p));
-  ['folder','done','kuFrom','zuiFrom'].forEach(k=>delete m[k]);
+  ['folder','done','kuFrom','zuiFrom','yamaFrom'].forEach(k=>delete m[k]);
   return m;
 }
 // ふつうのフォルダの中に、区の付いた場所があれば、もとの場所を登録場所フォルダへ移し、フォルダには写しを残す。
@@ -1687,10 +1704,10 @@ function regFix(){
     ch=true;
     if(!folderOf(p)){delete p.folder;return;}   // フォルダがもう無い
     const ok=(a,b)=>!a||!b||+a===+b;
-    const m=places.find(x=>sameReg(x,p)&&ok(x.ku,p.ku)&&ok(x.zui,p.zui));
-    if(m){if(p.ku)m.ku=p.ku;if(p.zui)m.zui=p.zui;}
+    const m=places.find(x=>sameReg(x,p)&&ok(x.ku,p.ku)&&ok(x.zui,p.zui)&&ok(x.yama,p.yama));
+    if(m){if(p.ku)m.ku=p.ku;if(p.zui)m.zui=p.zui;if(p.yama)m.yama=p.yama;}
     else places.push(regCopy(p));
-    ['ku','zui'].forEach(k=>{if(p[k])p[k+'From']=+p[k];delete p[k];});
+    REGS.forEach(k=>{if(p[k])p[k+'From']=+p[k];delete p[k];});
   });
   return ch;
 }
@@ -1703,18 +1720,19 @@ function setReg(k,n,label){
   if(+m[k]===n)delete m[k];else m[k]=n;
   const on=!!m[k],left=isReg(m);
   if(m!==p){
-    ['ku','zui'].forEach(f=>{if(m[f])p[f+'From']=+m[f];else delete p[f+'From'];});
+    REGS.forEach(f=>{if(m[f])p[f+'From']=+m[f];else delete p[f+'From'];});
     if(!left){const i=places.indexOf(m);places.splice(i,1);if(detIdx>i)detIdx--;if(sel>i)sel--;else if(sel===i)sel=-1;}
   }else{openFolders=[secOf(p)];saveOpen();sel=detIdx;}
   save();render();showDetKu();
-  if(on){sAdd();toast(p.name+' を '+label+' '+n+'区 にしました'+(isNew?'（登録場所フォルダに入れました）':''));}
-  else{sCursor();toast(p.name+' の'+label+'の区を外しました'+(left?'':'（登録場所フォルダから外しました）'));}
+  if(on){sAdd();toast(p.name+' を '+(k==='yama'?'':label+' ')+regName(k,n)+' にしました'+(isNew?'（登録場所フォルダに入れました）':''));}
+  else{sCursor();toast(p.name+' の'+label+(k==='yama'?'の指定を外しました':'の区を外しました')+(left?'':'（登録場所フォルダから外しました）'));}
 }
 function setDetKu(n){setReg('ku',n,'定時集荷');}
 function setDetZui(n){setReg('zui',n,'随時集荷');}
+function setDetYama(n){setReg('yama',n,'山');}
 /* ── 随時集荷を選んで呼び出す ──
    区で作ったフォルダ（f.ku）なら、その区の随時集荷の場所を一覧にして、押したものだけをコピーして入れる */
-let zuiFi=-1,zuiSel=new Set(),zuiKind='zui';   // zuiKind：ku＝定時集荷の一覧、zui＝随時集荷の一覧
+let zuiFi=-1,zuiSel=new Set(),zuiKind='zui';   // zuiKind：ku＝定時集荷の一覧、zui＝随時集荷の一覧、yama＝山の一覧
 function zuiMasters(n,kind){return places.filter(p=>+p[kind||'zui']===n);}   // もとの場所は、いつも登録場所フォルダにある
 function zuiKus(fi){
   const f=folders[fi];
@@ -1724,7 +1742,10 @@ function zuiKus(fi){
 function zuiBtn(fi){return zuiKus(fi).length?`<button class="fd-clr zui ripple-host" onclick="openZui(${fi})">🔔 随時</button>`:'';}
 // 「🕘 定時」：定時集荷の区を付けた場所を、1〜7区ぜんぶ一覧にして、押したものだけを入れる
 function teiBtn(fi){return `<button class="fd-clr tei ripple-host" onclick="openZui(${fi},'ku')">🕘 定時</button>`;}
-function sheetKus(){return zuiKind==='ku'?[1,2,3,4,5,6,7].filter(n=>zuiMasters(n,'ku').length):zuiKus(zuiFi);}
+// 「⛰ 山」：山の配達・指定場所に登録した場所を一覧にして、押したものだけを入れる（登録が1つも無いうちは出さない）
+function yamaBtn(fi){return places.some(p=>p.yama)?`<button class="fd-clr yama ripple-host" onclick="openZui(${fi},'yama')">⛰ 山</button>`:'';}
+const REG_LABEL={ku:'定時集荷',zui:'随時集荷',yama:'山'};
+function sheetKus(){return zuiKind==='yama'?[1,2].filter(n=>zuiMasters(n,'yama').length):zuiKind==='ku'?[1,2,3,4,5,6,7].filter(n=>zuiMasters(n,'ku').length):zuiKus(zuiFi);}
 function openZui(fi,kind){
   zuiFi=fi;zuiKind=kind||'zui';zuiSel=new Set();
   zuiDraw();
@@ -1741,13 +1762,13 @@ function inFolder(m,fid){
 }
 function zuiDraw(){
   const f=folders[zuiFi];if(!f)return;
-  const t=zuiKind==='ku'?'定時集荷':'随時集荷';
+  const t=REG_LABEL[zuiKind];
   let h='';
   sheetKus().forEach(n=>{
-    h+=`<div class="zui-ku k${n}">${t} ${n}区</div>`;
+    h+=`<div class="zui-ku ${regCol(zuiKind,n)}">${zuiKind==='yama'?'':t+' '}${regName(zuiKind,n)}</div>`;
     zuiMasters(n,zuiKind).forEach(m=>{
       const i=places.indexOf(m),inn=inFolder(m,f.id);
-      h+=`<label class="zui-row k${n}${inn?' in':''}"><input type="checkbox" ${inn?'checked disabled':(zuiSel.has(i)?'checked':'')} onchange="zuiPick(${i},this.checked)">
+      h+=`<label class="zui-row ${regCol(zuiKind,n)}${inn?' in':''}"><input type="checkbox" ${inn?'checked disabled':(zuiSel.has(i)?'checked':'')} onchange="zuiPick(${i},this.checked)">
         <span><b>${esc(m.name)}</b><small>${esc(m.addr||'')}</small></span>${inn?'<em>入っています</em>':''}</label>`;
     });
   });
@@ -1765,14 +1786,14 @@ function zuiAdd(){
   [...zuiSel].sort((a,b)=>a-b).forEach(i=>{
     const m=places[i];if(!m)return;
     const q=JSON.parse(JSON.stringify(m));
-    delete q.ku;delete q.zui;delete q.done;q.folder=f.id;delete q.kuFrom;delete q.zuiFrom;
-    if(zuiKind==='ku')q.kuFrom=+m.ku;else q.zuiFrom=+m.zui;
+    REGS.forEach(k=>{delete q[k];delete q[k+'From'];});delete q.done;q.folder=f.id;
+    q[zuiKind+'From']=+m[zuiKind];
     places.push(q);n++;
   });
   openFolders=[f.id];saveOpen();
   save();render();
   document.getElementById('zuiForm').classList.remove('show');
-  sAdd();toast((zuiKind==='ku'?'🕘 '+f.name+' に定時集荷 ':'🔔 '+f.name+' に随時集荷 ')+n+' 件を入れました');
+  sAdd();toast({ku:'🕘 ',zui:'🔔 ',yama:'⛰ '}[zuiKind]+f.name+' に'+REG_LABEL[zuiKind]+' '+n+' 件を入れました');
 }
 /* ── 一覧で場所の名前を押すと、名前を変えられる ──
    マイクは使わない（マイクを使うと、スマホで聴いている音楽が止まるため） */
@@ -2163,7 +2184,7 @@ function delFromDetail(){
   if(detIdx<0)return;
   const p=places[detIdx];
   document.getElementById('cfTitle').textContent='「'+p.name+'」を本当に消しますか？';
-  document.getElementById('cfSub').textContent=(isReg(p)?'定時・随時の一覧からも消えます。\n':'')+'消すと元に戻せません。';
+  document.getElementById('cfSub').textContent=(isReg(p)?'定時・随時・山の一覧からも消えます。\n':'')+'消すと元に戻せません。';
   confirmFn=()=>{
     const i=places.indexOf(p);if(i<0)return;
     places.splice(i,1);
@@ -2179,7 +2200,7 @@ function copyToFolder(fid){
   if(detIdx<0||fid==='-')return;
   const q=JSON.parse(JSON.stringify(places[detIdx]));
   if(fid)q.folder=fid;else delete q.folder;
-  q.done=false;['ku','zui'].forEach(k=>{if(q[k])q[k+'From']=+q[k];delete q[k];});   // コピーは区のもとの場所にしない
+  q.done=false;REGS.forEach(k=>{if(q[k])q[k+'From']=+q[k];delete q[k];});   // コピーは区のもとの場所にしない
   places.splice(detIdx+1,0,q);
   if(sel>detIdx)sel++;
   save();render();sAdd();dc.value='-';
@@ -2611,7 +2632,7 @@ function editFromDetail(){
 // 配達時間（備考）：18時〜20時（赤）／19時〜21時（緑）。もう一度押すと外れる
 let formTime='';
 // 選べる時間：[覚えておく名前, 画面に出す文字, 色の名前]
-const TIMES=[['13-15','13〜15時','td h13'],['14-16','14〜16時','td h14'],['15-17','15〜17時','td h15'],['16-18','16〜18時','td h16'],['17-19','17〜19時','td h17'],['18-20','18〜20時','t18'],['19-21','19〜21時','t19']];
+const TIMES=[['午前中','午前中','td ham'],['13-15','13〜15時','td h13'],['14-16','14〜16時','td h14'],['15-17','15〜17時','td h15'],['16-18','16〜18時','td h16'],['17-19','17〜19時','td h17'],['18-20','18〜20時','t18'],['19-21','19〜21時','t19']];
 const timeOf=t=>TIMES.find(x=>x[0]===t);
 const isPreset=t=>!!timeOf(t);
 const timeText=t=>isPreset(t)?timeOf(t)[1]:t||'';
