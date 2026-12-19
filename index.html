@@ -476,6 +476,12 @@ body{position:fixed;inset:0;width:100%}
 .pi-time.zui.k7{color:#9a7c00}
 .zui-ku[class*=" k"]{color:var(--kc)}
 .zui-ku.k7{color:#9a7c00}
+/* 「⛰ 山」の一覧の地区の色：1炭山=紫・2二尾=茶・3池尾=水色・4西笠取=青・5東笠取=緑・6醍醐=赤・7日野=ピンク・8菟道=オレンジ・9その他=灰色 */
+.ar1{--kc:#8e3fc9;--kb:#f3e8fb}.ar2{--kc:#7a4a21;--kb:#f1e6da}.ar3{--kc:#0f8fbf;--kb:#e0f5fc}
+.ar4{--kc:#1e5bd8;--kb:#e6eefc}.ar5{--kc:#1e8e3e;--kb:#e3f5e8}.ar6{--kc:#d93025;--kb:#fde9e7}
+.ar7{--kc:#d6408a;--kb:#fde7f1}.ar8{--kc:#d96a00;--kb:#fff0de}.ar9{--kc:#55606e;--kb:#eceef1}
+.zui-ar{background:var(--kc);color:#fff;font-size:13px;font-weight:700;padding:6px 14px}
+.zui-row[class*=" ar"]{--kt:#fff;background:var(--kb)}
 /* 一覧の名前を押すと、名前を変えられる（✏️ が目じるし） */
 .pi-nm{cursor:pointer;padding:4px 0}
 .pi-nm::after{content:"✏️";font-size:11px;margin-left:5px;opacity:.75}
@@ -1811,16 +1817,29 @@ function inFolder(m,fid){
   if(ins.some(x=>x.name===m.name))return true;
   return ins.length>0&&!places.some(x=>isReg(x)&&!folderOf(x)&&same(x)&&x.name!==m.name);
 }
+// 山の地区（この順番に並べる）。住所の市や区のあとの、はじめの字で見分ける
+const YAMA_AREAS=['炭山','二尾','池尾','西笠取','東笠取','醍醐','日野','菟道'];
+function yamaArea(addr){
+  const a=nkAddr(addr).replace(/^京都府/,'').replace(/^京都市伏見区|^伏見区|^宇治市/,'');
+  return YAMA_AREAS.find(x=>a.startsWith(x))||'その他';
+}
 function zuiDraw(){
   const f=folders[zuiFi];if(!f)return;
   const t=REG_LABEL[zuiKind];
   let h='';
   sheetKus().forEach(n=>{
     h+=`<div class="zui-ku ${regCol(zuiKind,n)}">${zuiKind==='yama'?'':t+' '}${regName(zuiKind,n)}</div>`;
-    zuiMasters(n,zuiKind).forEach(m=>{
+    const row=(m,col)=>{
       const i=places.indexOf(m),inn=inFolder(m,f.id);
-      h+=`<label class="zui-row ${regCol(zuiKind,n)}${inn?' in':''}"><input type="checkbox" ${inn?'checked disabled':(zuiSel.has(i)?'checked':'')} onchange="zuiPick(${i},this.checked)">
+      return `<label class="zui-row ${col}${inn?' in':''}"><input type="checkbox" ${inn?'checked disabled':(zuiSel.has(i)?'checked':'')} onchange="zuiPick(${i},this.checked)">
         <span><b>${esc(m.name)}</b><small>${esc(m.addr||'')}</small></span>${inn?'<em>入っています</em>':''}</label>`;
+    };
+    const ms=zuiMasters(n,zuiKind);
+    if(zuiKind!=='yama'){h+=ms.map(m=>row(m,regCol(zuiKind,n))).join('');return;}
+    // 山は地区ごとに分けて、地区の色を付ける
+    [...YAMA_AREAS,'その他'].forEach((ar,k)=>{
+      const xs=ms.filter(m=>yamaArea(m.addr)===ar);
+      if(xs.length)h+=`<div class="zui-ar ar${k+1}">${ar}（${xs.length}件）</div>`+xs.map(m=>row(m,'ar'+(k+1))).join('');
     });
   });
   document.getElementById('zuiTitle').textContent=t+'を入れる（'+f.name+'）';
