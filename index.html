@@ -858,14 +858,11 @@ body{position:fixed;inset:0;width:100%}
     <div class="sec" style="margin-top:10px">
       <div id="folderList"></div>
       <div id="topSec"></div>
+      <!-- 場所の追加は、フォルダを開いたときの「＋ 追加」から -->
       <div class="add-row">
-        <button class="add-btn ripple-host" onclick="toggleForm('')">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          場所を追加
-        </button>
         <button class="add-btn ripple-host" onclick="openFolderForm()">📁 フォルダを作る</button>
+        <button class="add-btn ripple-host" style="padding-left:4px;padding-right:4px;white-space:nowrap" onclick="openBulk()">📷 画像からまとめて登録</button>
       </div>
-      <button class="add-btn ripple-host" style="margin-top:8px" onclick="openBulk()">📷 画像からまとめて登録</button>
       <div id="regSec" style="margin-top:10px"></div>
       <div id="hiddenSec"></div>
       <div id="trashSec"></div>
@@ -2585,7 +2582,7 @@ function toggleForm(fid,ei){
     formTime=p&&p.time||'';showTime();
     zipReset();
     const fs=document.getElementById('fFolder');
-    // 下の「場所を追加」から開いたときは、開いているフォルダ（無ければ一番上のフォルダ）に入れる
+    // フォルダを決めずに開いたときは、開いているフォルダ（無ければ一番上のフォルダ）に入れる
     const def=p?folderOf(p):(fid||(folders.find(f=>openFolders.includes(f.id))||folders.find(f=>!f.hidden&&!f.trashed)||{}).id||'');
     fs.innerHTML=folderOptions();fs.value=def;
     formIcon=p&&p.icon||'';updateFormIcon();
