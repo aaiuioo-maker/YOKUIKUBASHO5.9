@@ -260,7 +260,7 @@ body{position:fixed;inset:0;width:100%}
 .fd.open .fd-body{display:block}
 .fd-body .place-list{margin-bottom:8px}
 .fd-body .empty-card{padding:16px;margin-bottom:8px}
-.fd-acts{display:flex;gap:8px}
+.fd-acts{display:flex;flex-wrap:wrap;gap:8px}
 .fd-tools{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:8px}
 .fd-maprow{margin-bottom:8px}
 .fd-maprow .map-grid{margin-bottom:4px;grid-template-columns:repeat(6,1fr)}
@@ -323,7 +323,8 @@ body{position:fixed;inset:0;width:100%}
 @keyframes mvMove{50%{transform:scale(1.25)}}
 .mv-pop-btns{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 .mv-pop-btns button{border:none;border-radius:8px;padding:8px 4px;font-size:12px;font-weight:600;color:#fff;font-family:inherit;cursor:pointer}
-.fd-acts .add-btn{flex:1}
+.fd-acts .add-btn{flex:1 0 66px;white-space:nowrap;padding-left:4px;padding-right:4px}
+.fd-acts .fd-clr,.fd-acts .fd-del{min-height:42px;padding:0 9px;white-space:nowrap}
 .fd-del{border:none;background:#ffeeee;color:var(--app-red);border-radius:12px;padding:0 14px;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;flex-shrink:0}
 .ff select,.det-sel{width:100%;border:none;outline:none;font-size:16px;color:var(--app-text);padding:5px 0 9px;background:transparent;font-family:inherit}
 .det-sel{padding:0;font-size:14px;color:var(--app-blue)}
@@ -412,6 +413,7 @@ body{position:fixed;inset:0;width:100%}
 .pi-time.zui{background:#e8790c}
 .ku-pick.zui .ku-btn{border-color:#f0b57a;color:#b85a00}
 .ku-pick.zui .ku-btn.on{background:#e8790c;border-color:#e8790c;color:#fff}
+.fd-clr.tei{background:#e6eefb;color:#1a4fa0}
 .fd-clr.zui{background:#fff1e3;color:#b85a00}
 .zui-ku{font-size:12px;font-weight:700;color:#b85a00;padding:12px 14px 4px}
 .zui-row{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:.5px solid var(--app-border);cursor:pointer}
@@ -1455,6 +1457,7 @@ function render(){
         <div class="fd-acts">
           <button class="add-btn ripple-host" onclick="toggleForm(folders[${fi}].id)">＋ 追加</button>
           <button class="fd-clr ripple-host" onclick="openBulk(folders[${fi}].id)">📷 画像から</button>
+          ${teiBtn(fi)}
           ${zuiBtn(fi)}
           ${items.some(([p])=>p.done)?`<button class="fd-clr ripple-host" onclick="clearDone(${fi})">✓を外す</button>`:''}
           <button class="fd-clr ripple-host" onclick="hideFolder(${fi})">しまう</button>
@@ -1612,16 +1615,19 @@ function setDetZui(n){
 }
 /* ── 随時集荷を選んで呼び出す ──
    区で作ったフォルダ（f.ku）なら、その区の随時集荷の場所を一覧にして、押したものだけをコピーして入れる */
-let zuiFi=-1,zuiSel=new Set();
-function zuiMasters(n){return places.filter(p=>+p.zui===n&&!(p.folder&&folders.some(f=>f.id===p.folder&&f.trashed)));}
+let zuiFi=-1,zuiSel=new Set(),zuiKind='zui';   // zuiKind：ku＝定時集荷の一覧、zui＝随時集荷の一覧
+function zuiMasters(n,kind){return places.filter(p=>+p[kind||'zui']===n&&!(p.folder&&folders.some(f=>f.id===p.folder&&f.trashed)));}
 function zuiKus(fi){
   const f=folders[fi];
   const ks=f&&Array.isArray(f.ku)&&f.ku.length?f.ku:[1,2,3,4,5,6,7];
   return ks.filter(n=>zuiMasters(n).length);
 }
 function zuiBtn(fi){return zuiKus(fi).length?`<button class="fd-clr zui ripple-host" onclick="openZui(${fi})">🔔 随時</button>`:'';}
-function openZui(fi){
-  zuiFi=fi;zuiSel=new Set();
+// 「🕘 定時」：定時集荷の区を付けた場所を、1〜7区ぜんぶ一覧にして、押したものだけを入れる
+function teiBtn(fi){return `<button class="fd-clr tei ripple-host" onclick="openZui(${fi},'ku')">🕘 定時</button>`;}
+function sheetKus(){return zuiKind==='ku'?[1,2,3,4,5,6,7].filter(n=>zuiMasters(n,'ku').length):zuiKus(zuiFi);}
+function openZui(fi,kind){
+  zuiFi=fi;zuiKind=kind||'zui';zuiSel=new Set();
   zuiDraw();
   document.getElementById('zuiForm').classList.add('show');
   sSelect();
@@ -1630,17 +1636,18 @@ function zuiDraw(){
   const f=folders[zuiFi];if(!f)return;
   const nk=a=>(a||'').replace(/[\s　]+/g,'');
   const have=new Set(places.filter(p=>p.folder===f.id).map(p=>nk(p.addr)));
+  const t=zuiKind==='ku'?'定時集荷':'随時集荷';
   let h='';
-  zuiKus(zuiFi).forEach(n=>{
-    h+=`<div class="zui-ku k${n}">随時集荷 ${n}区</div>`;
-    zuiMasters(n).forEach(m=>{
+  sheetKus().forEach(n=>{
+    h+=`<div class="zui-ku k${n}">${t} ${n}区</div>`;
+    zuiMasters(n,zuiKind).forEach(m=>{
       const i=places.indexOf(m),inn=have.has(nk(m.addr));
       h+=`<label class="zui-row${inn?' in':''}"><input type="checkbox" ${inn?'checked disabled':(zuiSel.has(i)?'checked':'')} onchange="zuiPick(${i},this.checked)">
         <span><b>${esc(m.name)}</b><small>${esc(m.addr||'')}</small></span>${inn?'<em>入っています</em>':''}</label>`;
     });
   });
-  document.getElementById('zuiTitle').textContent='随時集荷を入れる（'+f.name+'）';
-  document.getElementById('zuiList').innerHTML=h||'<div class="bk-msg" style="padding:14px">この区の随時集荷はまだありません。場所の「詳細」で随時集荷の区を付けてください。</div>';
+  document.getElementById('zuiTitle').textContent=t+'を入れる（'+f.name+'）';
+  document.getElementById('zuiList').innerHTML=h||'<div class="bk-msg" style="padding:14px">'+t+'の場所はまだありません。場所の「詳細」で'+t+'の区を付けてください。</div>';
   document.getElementById('zuiCnt').textContent=zuiSel.size?zuiSel.size+' 件を入れます':'入れる場所を押してください';
 }
 function zuiPick(i,on){if(on)zuiSel.add(i);else zuiSel.delete(i);sCursor();document.getElementById('zuiCnt').textContent=zuiSel.size?zuiSel.size+' 件を入れます':'入れる場所を押してください';}
@@ -1653,13 +1660,14 @@ function zuiAdd(){
   [...zuiSel].sort((a,b)=>a-b).forEach(i=>{
     const m=places[i];if(!m)return;
     const q=JSON.parse(JSON.stringify(m));
-    delete q.ku;delete q.zui;delete q.done;q.folder=f.id;q.zuiFrom=+m.zui;
+    delete q.ku;delete q.zui;delete q.done;q.folder=f.id;delete q.kuFrom;delete q.zuiFrom;
+    if(zuiKind==='ku')q.kuFrom=+m.ku;else q.zuiFrom=+m.zui;
     places.push(q);n++;
   });
   openFolders=[f.id];saveOpen();
   save();render();
   document.getElementById('zuiForm').classList.remove('show');
-  sAdd();toast('🔔 '+f.name+' に随時集荷 '+n+' 件を入れました');
+  sAdd();toast((zuiKind==='ku'?'🕘 '+f.name+' に定時集荷 ':'🔔 '+f.name+' に随時集荷 ')+n+' 件を入れました');
 }
 function setDetKu(n){
   const p=places[detIdx];if(!p)return;
