@@ -302,6 +302,7 @@ body{position:fixed;inset:0;width:100%}
 @keyframes mvMove{50%{transform:scale(1.25)}}
 .mv-pop-btns{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 .mv-pop-btns button{border:none;border-radius:8px;padding:8px 4px;font-size:12px;font-weight:600;color:#fff;font-family:inherit;cursor:pointer}
+.fd-acts2{flex:0 0 100%;display:flex;justify-content:flex-end;gap:8px}   /* 下の段（しまう・ゴミ箱）は右詰め */
 .fd-acts .add-btn{flex:1 0 66px;white-space:nowrap;padding-left:4px;padding-right:4px}
 .fd-acts .fd-clr,.fd-acts .fd-del{min-height:42px;padding:0 9px;white-space:nowrap}
 .fd-del{border:none;background:#ffeeee;color:var(--app-red);border-radius:12px;padding:0 14px;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;flex-shrink:0}
@@ -1476,12 +1477,14 @@ function render(){
         </div>`+(open?mapRowHTML():'')+rowsHTML(items):'<div class="empty-card">まだ場所が入っていません</div>'}
         <div class="fd-acts">
           <button class="add-btn ripple-host" onclick="toggleForm(folders[${fi}].id)">＋ 追加</button>
-          <button class="fd-clr ripple-host" onclick="openBulk(folders[${fi}].id)">📷 画像から</button>
           ${teiBtn(fi)}
           ${zuiBtn(fi)}
+          <button class="fd-clr ripple-host" onclick="openBulk(folders[${fi}].id)">📷 画像から</button>
+          <div class="fd-acts2">
           ${items.some(([p])=>p.done)?`<button class="fd-clr ripple-host" onclick="clearDone(${fi})">✓を外す</button>`:''}
           <button class="fd-clr ripple-host" onclick="hideFolder(${fi})">しまう</button>
           <button class="fd-del ripple-host" onclick="trashFolder(${fi})">ゴミ箱</button>
+          </div>
         </div>
       </div>
     </div>`;
