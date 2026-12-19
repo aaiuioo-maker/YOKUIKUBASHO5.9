@@ -273,6 +273,16 @@ body{position:fixed;inset:0;width:100%}
 #regSec .fd-name{color:#14602f}
 #regSec .fd-ic,#regSec .fd-cnt{background:#fff}
 #regSec .fd-chev{color:#34a35c}
+/* 配達場所フォルダ：うすい茶色 */
+#haiSec .fd{background:#f1e6da;border:1.5px solid #a9794a}
+#haiSec .fd.open{box-shadow:0 0 0 1px #a9794a}
+#haiSec .fd-head,#haiSec .fd.open .fd-head{background:#f1e6da}
+#haiSec .fd-name{color:#6b4017}
+#haiSec .fd-ic,#haiSec .fd-cnt{background:#fff}
+#haiSec .fd-chev{color:#a9794a}
+.hai-load{width:100%;min-height:42px;margin:0 0 8px;background:#fff;color:#6b4017;border:1.5px solid #a9794a}
+/* 指定場所（荷物を置く場所） */
+.pi-sp{font-size:12px;font-weight:700;color:#6b4017;line-height:1.35;margin-top:2px;white-space:normal}
 /* お気に入りのフォルダ（isFav）は、ピンクにする */
 .fd.fav{background:#ffe0ea;border:1.5px solid #e0567f}
 .fd.fav.open{box-shadow:0 0 0 1px #e0567f}
@@ -876,6 +886,7 @@ body{position:fixed;inset:0;width:100%}
         <button class="add-btn ripple-host" style="padding-left:4px;padding-right:4px;white-space:nowrap" onclick="openBulk()">📷 画像からまとめて登録</button>
       </div>
       <div id="regSec" style="margin-top:10px"></div>
+      <div id="haiSec" style="margin-top:10px"></div>
       <div id="hiddenSec"></div>
       <div id="trashSec"></div>
     </div>
@@ -964,6 +975,28 @@ body{position:fixed;inset:0;width:100%}
     <div class="add-body">
       <div class="bk-msg" id="zuiCnt" style="padding:8px 14px 0"></div>
       <div id="zuiList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 指定場所配達一覧アプリから読み込むシート（パスワードは覚えない） -->
+<div class="overlay top" id="haiForm">
+  <div class="add-sheet">
+    <div class="add-head">
+      <button class="ah-btn ripple-host" onclick="closeHai()">キャンセル</button>
+      <div class="add-title">指定場所を読み込む</div>
+      <button class="ah-btn ok ripple-host" onclick="haiUnlock()">読み込む</button>
+    </div>
+    <div class="add-body">
+      <div class="ff">
+        <label>指定場所配達一覧アプリのパスワード</label>
+        <input id="haiPw" type="password" autocomplete="off" placeholder="パスワード" onkeydown="if(event.key==='Enter')haiUnlock()">
+      </div>
+      <div class="bk-msg" id="haiMsg" style="padding:8px 14px"></div>
+      <div style="padding:4px 14px 14px">
+        <button class="fd-clr hai-load ripple-host" style="margin:0" onclick="document.getElementById('haiFile').click()">📂 バックアップのファイルから読み込む</button>
+        <input type="file" id="haiFile" accept=".json,application/json" style="display:none" onchange="haiFromFile(this)">
+      </div>
     </div>
   </div>
 </div>
@@ -1079,6 +1112,10 @@ body{position:fixed;inset:0;width:100%}
       <div class="det-row">
         <div class="det-key">住所</div>
         <div class="det-val" id="detAddr"></div>
+      </div>
+      <div class="det-row" id="detSpRow" style="display:none">
+        <div class="det-key">指定場所</div>
+        <div class="det-val" id="detSp"></div>
       </div>
       <div class="det-row" id="detTimeRow" style="align-items:center">
         <div class="det-key" style="padding-top:0">備考</div>
@@ -1301,12 +1338,13 @@ function saveFolders(){localStorage.setItem(FKEY,JSON.stringify(folders))}
 function saveOpen(){try{localStorage.setItem(FOPEN,JSON.stringify(openFolders))}catch(_){}}
 function folderOf(p){return p.folder&&folders.some(f=>f.id===p.folder)?p.folder:''}
 // フォルダに入っていない場所も、開け閉めできる1つのフォルダのように出す（openFolders に入れる名前）
-const LOOSE='__loose',REG='__reg';
+const LOOSE='__loose',REG='__reg',HAI='__hai';
 // 登録場所フォルダ：定時・随時の区を付けた場所（もとの場所）がここに入る。ふつうのフォルダには写しだけを入れる
 // お気に入りのフォルダ：名前に「お気に入り」かハートが入っているもの、アイコンがハートのもの
 const isFav=f=>/お気に入り|おきにいり|[❤♥♡💙💚💛🧡💜🖤🤍🤎💕💖💗💓💞💝💘🩷🩵🩶]/u.test((f.name||'')+(f.icon||''));
 const isReg=p=>!!(p.ku||p.zui||p.yama);
-function secOf(p){return folderOf(p)||(isReg(p)?REG:LOOSE);}
+// 配達場所フォルダ：指定場所配達一覧アプリから読み込んだ場所（p.hai）。指定場所は p.sp に入る
+function secOf(p){return folderOf(p)||(p.hai?HAI:isReg(p)?REG:LOOSE);}
 function folderOptions(){
   return '<option value="">フォルダに入れない</option>'+folders.filter(f=>!f.hidden&&!f.trashed).map(f=>`<option value="${esc(f.id)}">📁 ${esc(f.name)}</option>`).join('');
 }
@@ -1460,7 +1498,7 @@ function rowsHTML(list){
       <span class="pi-num${timeCls(p.time)}">${n+1}</span>
       <div class="pi-body">
         <div class="pi-name${nameCls(p.name)}"><span class="pi-nm" role="button" aria-label="名前を変える" onclick="event.stopPropagation();openRename(${i})">${esc(p.name)}</span>${p.note?`<span class="pi-note">${esc(p.note)}</span>`:''}</div>
-        <div class="pi-addr">${p.ku||p.kuFrom?`<span class="pi-time ku k${+(p.ku||p.kuFrom)}">${+(p.ku||p.kuFrom)}区</span>`:''}${p.zui||p.zuiFrom?`<span class="pi-time zui k${+(p.zui||p.zuiFrom)}">随${+(p.zui||p.zuiFrom)}</span>`:''}${p.yama||p.yamaFrom?`<span class="pi-time ku k${7+ +(p.yama||p.yamaFrom)}">${YAMA[+(p.yama||p.yamaFrom)]}</span>`:''}${timeBadge(p.time)}${esc(p.addr)}</div>
+        <div class="pi-addr">${p.ku||p.kuFrom?`<span class="pi-time ku k${+(p.ku||p.kuFrom)}">${+(p.ku||p.kuFrom)}区</span>`:''}${p.zui||p.zuiFrom?`<span class="pi-time zui k${+(p.zui||p.zuiFrom)}">随${+(p.zui||p.zuiFrom)}</span>`:''}${p.yama||p.yamaFrom?`<span class="pi-time ku k${7+ +(p.yama||p.yamaFrom)}">${YAMA[+(p.yama||p.yamaFrom)]}</span>`:''}${timeBadge(p.time)}${esc(p.addr)}</div>${p.sp?`<div class="pi-sp">📦 ${esc(p.sp)}</div>`:''}
       </div>
       <button class="pi-arr" type="button" onclick="event.stopPropagation();openDetail(${i})">詳細</button>
     </div>
@@ -1476,8 +1514,8 @@ function render(){
   if(sel>=0&&places[sel]&&!openFolders.includes(secOf(places[sel])))sel=-1;
   const all=places.map((p,i)=>[p,i]);
   // 登録場所フォルダと、フォルダに入っていない場所：ふだんは閉じておき、押すと開く（場所があるときだけ出す）
-  const secCard=(key,no,icon,name,list)=>{
-    if(!list.length)return '';
+  const secCard=(key,no,icon,name,list,head)=>{
+    if(!list.length&&!head)return '';
     const o=openFolders.includes(key);
     return `<div class="fd${o?' open':''}" data-f="${no}">
       <div class="fd-head ripple-host" onclick="toggleOpen('${key}')">
@@ -1486,7 +1524,7 @@ function render(){
         <span class="fd-cnt">${list.length}件</span>
         <span class="fd-chev">›</span>
       </div>
-      <div class="fd-body">${o?rowsHTML(list):''}</div>
+      <div class="fd-body">${o?(head||'')+(list.length?rowsHTML(list):''):''}</div>
     </div>`;
   };
   const reg=all.filter(([p])=>secOf(p)===REG).sort(([a],[b])=>(+a.ku||9)-(+b.ku||9)||(+a.zui||9)-(+b.zui||9)||(+a.yama||9)-(+b.yama||9));
@@ -1495,6 +1533,8 @@ function render(){
   const put=(id,h)=>{document.getElementById(id).innerHTML=h?'<div class="fd-list">'+h+'</div>':'';};
   put('topSec',secCard(LOOSE,-1,'📍','フォルダに入っていない場所',top));
   put('regSec',secCard(REG,-2,'📌','登録場所フォルダ',reg));
+  put('haiSec',secCard(HAI,-3,'📦','配達場所フォルダ',all.filter(([p])=>secOf(p)===HAI),
+    '<button class="fd-clr hai-load ripple-host" onclick="haiLoad()">📥 指定場所配達一覧から読み込む</button>'));
   // フォルダ：タップで開いて中身を見る
   // しまったフォルダ（f.hidden）は一覧に出さず、下の「しまったフォルダ」にまとめる
   const shown=folders.map((f,fi)=>[f,fi]).filter(([f])=>!f.hidden&&!f.trashed);
@@ -1665,7 +1705,7 @@ function kuSync(p,key){
   const ms=places.filter(x=>x!==p&&nk(x.addr)===k&&(p.kuFrom?+x.ku===+p.kuFrom:p.zuiFrom?+x.zui===+p.zuiFrom:+x.yama===+p.yamaFrom));
   const m=ms.find(x=>x.name===p.name)||(ms.length===1?ms[0]:null);   // 同じ住所に何件もあるときは、名前が同じものだけ
   if(!m)return;
-  ['name','addr','time','note','icon','geo'].forEach(f=>{
+  ['name','addr','time','note','icon','geo','sp'].forEach(f=>{
     if(p[f]===undefined||p[f]===''){delete m[f];}else m[f]=JSON.parse(JSON.stringify(p[f]));
   });
 }
@@ -1693,13 +1733,19 @@ function regOf(p){
 // 登録場所フォルダに入れる「もとの場所」を、p の写しから作る
 function regCopy(p){
   const m=JSON.parse(JSON.stringify(p));
-  ['folder','done','kuFrom','zuiFrom','yamaFrom'].forEach(k=>delete m[k]);
+  ['folder','done','hai','sh','kuFrom','zuiFrom','yamaFrom'].forEach(k=>delete m[k]);
   return m;
 }
 // ふつうのフォルダの中に、区の付いた場所があれば、もとの場所を登録場所フォルダへ移し、フォルダには写しを残す。
 //   同じ名前・同じ住所の場所がもう登録してあれば、1つにまとめる。変えたら true
 function regFix(){
   let ch=false;
+  // 配達場所フォルダの場所をふつうのフォルダに入れたときも、もとの場所は残して、フォルダには写しを入れる
+  places.filter(p=>p.hai&&p.folder).forEach(p=>{
+    ch=true;
+    if(folderOf(p)){const m=JSON.parse(JSON.stringify(p));delete m.folder;delete m.done;places.push(m);delete p.hai;delete p.sh;}
+    else delete p.folder;
+  });
   places.filter(p=>isReg(p)&&p.folder).forEach(p=>{
     ch=true;
     if(!folderOf(p)){delete p.folder;return;}   // フォルダがもう無い
@@ -1716,7 +1762,7 @@ function setReg(k,n,label){
   const p=places[detIdx];if(!p)return;
   let m=regOf(p);
   const isNew=!m;
-  if(!m){if(folderOf(p)){m=regCopy(p);places.push(m);}else m=p;}
+  if(!m){if(folderOf(p)||p.hai){m=regCopy(p);places.push(m);}else m=p;}
   if(+m[k]===n)delete m[k];else m[k]=n;
   const on=!!m[k],left=isReg(m);
   if(m!==p){
@@ -1786,7 +1832,7 @@ function zuiAdd(){
   [...zuiSel].sort((a,b)=>a-b).forEach(i=>{
     const m=places[i];if(!m)return;
     const q=JSON.parse(JSON.stringify(m));
-    REGS.forEach(k=>{delete q[k];delete q[k+'From'];});delete q.done;q.folder=f.id;
+    REGS.forEach(k=>{delete q[k];delete q[k+'From'];});delete q.done;delete q.hai;delete q.sh;q.folder=f.id;
     q[zuiKind+'From']=+m[zuiKind];
     places.push(q);n++;
   });
@@ -1794,6 +1840,76 @@ function zuiAdd(){
   save();render();
   document.getElementById('zuiForm').classList.remove('show');
   sAdd();toast({ku:'🕘 ',zui:'🔔 ',yama:'⛰ '}[zuiKind]+f.name+' に'+REG_LABEL[zuiKind]+' '+n+' 件を入れました');
+}
+/* ── 指定場所配達一覧アプリ（shitei-haitatsu）から、名前・住所・指定場所を読み込む ──
+   ① 同じブラウザで直した一覧があれば、それを使う  ② なければ公開ページの暗号の一覧を、パスワードで開く
+   ③ 向こうのアプリの「バックアップを保存」のファイルからも読める。パスワードはこのアプリには保存しない */
+const HAI_URL='../shitei-haitatsu/';
+const haiLS=k=>{try{return JSON.parse(localStorage.getItem(k));}catch(_){return null;}};
+async function haiDecrypt(pw){
+  const html=await fetch(HAI_URL,{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('net');return r.text();}).catch(()=>{throw Error('net');});
+  const m=html.match(/const ENC = (\{.*?\});/);
+  if(!m)throw Error('net');
+  const E=JSON.parse(m[1]),b=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b(E.salt),iterations:E.iter,hash:'SHA-256'},base,{name:'AES-CBC',length:256},false,['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-CBC',iv:b(E.iv)},key,b(E.ct))));
+}
+async function haiLoad(){
+  const ed=haiLS('shitei116_entries');
+  if(Array.isArray(ed)&&ed.length){haiPut(ed);return;}
+  const pw=haiLS('shitei116_pw');
+  if(pw){try{haiPut(await haiDecrypt(pw));return;}catch(_){}}
+  document.getElementById('haiPw').value='';
+  document.getElementById('haiMsg').textContent='';
+  document.getElementById('haiForm').classList.add('show');sSelect();
+}
+function closeHai(){document.getElementById('haiForm').classList.remove('show');document.getElementById('haiPw').value='';sClose();}
+document.getElementById('haiForm').addEventListener('click',function(e){if(e.target===this)closeHai();});
+async function haiUnlock(){
+  const msg=document.getElementById('haiMsg');
+  const pw=document.getElementById('haiPw').value.normalize('NFKC').replace(/\s/g,'').toLowerCase();
+  if(!pw){sErr();msg.textContent='パスワードを入れてください';return;}
+  msg.textContent='読み込んでいます…';
+  try{haiPut(await haiDecrypt(pw));}
+  catch(e){sErr();msg.textContent=e.message==='net'?'一覧を読み込めませんでした。電波を確かめてください':'パスワードがちがいます';}
+}
+function haiFromFile(inp){
+  const f=inp.files[0];if(!f)return;
+  f.text().then(t=>{const d=JSON.parse(t);if(!Array.isArray(d.entries))throw 0;haiPut(d.entries);})
+    .catch(()=>{sErr();document.getElementById('haiMsg').textContent='このファイルは読み込めませんでした';});
+  inp.value='';
+}
+// 住所の頭に「京都府〜」を足す（向こうのアプリの地図ボタンと同じ決まり）
+function haiAddr(a){
+  if(!a||/^京都府/.test(a))return a;
+  if(/^(京都市|宇治市)/.test(a))return '京都府'+a;
+  return (/^(醍醐|日野)/.test(a)?'京都府京都市伏見区':'京都府宇治市')+a;
+}
+// 読み込んだ一覧を配達場所フォルダに入れる。もう入っている場所は、向こうで変わった所だけ直す
+//   （このアプリで直した名前・ピンの位置・時間は残す。向こうで消えた場所も、ここからは消さない）
+function haiPut(list){
+  const es=list.filter(e=>e&&(e.n||e.a)).map(e=>({id:e.id||'',n:(e.n||'').trim(),a:haiAddr((e.a||'').trim()),p:(e.p||'').trim()}));
+  if(!es.length){sErr();toast('読み込む場所がありませんでした');return;}
+  const olds=new Set(places.filter(p=>p.hai&&p.sh)),hit=new Map();
+  // ぴったり同じもの → 名前と住所が同じもの → 番号と、名前か住所が同じもの、の順に見分ける
+  [(o,e)=>o.n===e.n&&o.a===e.a&&o.p===e.p,(o,e)=>o.n===e.n&&o.a===e.a,(o,e)=>e.id&&o.id===e.id&&(o.n===e.n||o.a===e.a)].forEach(same=>{
+    es.forEach(e=>{
+      if(hit.has(e))return;
+      for(const p of olds)if(same(p.sh,e)){hit.set(e,p);olds.delete(p);break;}
+    });
+  });
+  let add=0,upd=0;
+  es.forEach(e=>{
+    const p=hit.get(e);
+    if(!p){places.push({name:e.n||e.a,addr:e.a,note:'',sp:e.p,hai:1,sh:e});add++;return;}
+    let c=false;
+    [['n','name'],['a','addr'],['p','sp']].forEach(([k,f])=>{if(p.sh[k]!==e[k]){p[f]=e[k];c=true;}});
+    p.sh=e;if(c)upd++;
+  });
+  openFolders=[HAI];saveOpen();save();render();
+  document.getElementById('haiForm').classList.remove('show');document.getElementById('haiPw').value='';
+  sFanfare();toast('📦 '+es.length+'件を読み込みました（新しい '+add+'件・直した '+upd+'件）');
 }
 /* ── 一覧で場所の名前を押すと、名前を変えられる ──
    マイクは使わない（マイクを使うと、スマホで聴いている音楽が止まるため） */
@@ -2167,9 +2283,11 @@ function openDetail(i){
   const nv=document.getElementById('detNote');
   if(p.note){nv.textContent=p.note;nr.style.display='flex';}
   else{nr.style.display='none';}
+  document.getElementById('detSpRow').style.display=p.sp?'flex':'none';
+  document.getElementById('detSp').textContent=p.sp||'';
   showDetTime();showDetKu();
   const ds=document.getElementById('detFolder');
-  ds.innerHTML=isReg(p)?folderOptions().replace('フォルダに入れない','📌 登録場所フォルダ'):folderOptions();ds.value=folderOf(p);
+  ds.innerHTML=isReg(p)?folderOptions().replace('フォルダに入れない','📌 登録場所フォルダ'):p.hai?folderOptions().replace('フォルダに入れない','📦 配達場所フォルダ'):folderOptions();ds.value=folderOf(p);
   const dc=document.getElementById('detCopy');
   dc.innerHTML='<option value="-">別のフォルダにコピー…</option>'+folderOptions().replace('フォルダに入れない','よく行く場所（フォルダの外）');dc.value='-';
   document.getElementById('detailModal').classList.add('show');
@@ -2200,7 +2318,7 @@ function copyToFolder(fid){
   if(detIdx<0||fid==='-')return;
   const q=JSON.parse(JSON.stringify(places[detIdx]));
   if(fid)q.folder=fid;else delete q.folder;
-  q.done=false;REGS.forEach(k=>{if(q[k])q[k+'From']=+q[k];delete q[k];});   // コピーは区のもとの場所にしない
+  q.done=false;delete q.hai;delete q.sh;REGS.forEach(k=>{if(q[k])q[k+'From']=+q[k];delete q[k];});   // コピーは区のもとの場所にしない
   places.splice(detIdx+1,0,q);
   if(sel>detIdx)sel++;
   save();render();sAdd();dc.value='-';
@@ -2342,7 +2460,7 @@ async function geocode(p){
 function popupHTML(k){
   const p=mvList[k];
   const opts=mvList.map((_,j)=>`<option value="${j}"${j===k?' selected':''}>${j+1}</option>`).join('');
-  return `<div class="mv-pop"><b>${k+1}. ${esc(p.name)}</b><div class="addr">${timeBadge(p.time)}${esc(p.addr||'')}</div>
+  return `<div class="mv-pop"><b>${k+1}. ${esc(p.name)}</b><div class="addr">${timeBadge(p.time)}${esc(p.addr||'')}${p.sp?`<div class="pi-sp">📦 ${esc(p.sp)}</div>`:''}</div>
     <button type="button" class="mv-done${p.done?' on':''}" onclick="mvDone(${k})">${p.done?'✕ 集荷おわり（押すと外す）':'☐ 集荷おわりにする'}</button>
     <label class="mv-num">番号を変える <select onchange="mvRenum(${k},+this.value)">${opts}</select> 番</label>
     <div class="mv-tm"><span>時間指定</span>
@@ -2581,6 +2699,7 @@ swipeToClose('#folderForm .add-sheet',closeFolderForm,true);
 swipeToClose('#bulkForm .add-sheet',closeBulk,true);
 swipeToClose('#renameForm .add-sheet',closeRename,true);
 swipeToClose('#zuiForm .add-sheet',closeZui,true);
+swipeToClose('#haiForm .add-sheet',closeHai,true);
 // キーボードが出ているときの見えている画面の高さ（入力欄の部分の高さに使う）
 (function(){
   const set=()=>document.documentElement.style.setProperty('--vvh',(window.visualViewport?visualViewport.height:innerHeight)+'px');
@@ -2728,7 +2847,7 @@ function addPlace(){
   const name=document.getElementById('fName').value.trim()||addr;
   if(!addr){sErr();toast('住所を入力してください');return;}
   const fid=document.getElementById('fFolder').value;
-  openFolders=[fid||(editIdx>=0&&isReg(places[editIdx])?REG:LOOSE)];saveOpen();
+  openFolders=[fid||(editIdx>=0&&places[editIdx].hai?HAI:editIdx>=0&&isReg(places[editIdx])?REG:LOOSE)];saveOpen();
   if(editIdx>=0){
     // 編集：名前・住所・入れ先・アイコンを書き換える（住所が変われば地図の位置は探し直す）
     const p=places[editIdx];
@@ -2791,7 +2910,7 @@ function importBackup(e){
 function confirmRestore(){
   if(!pendingRestore)return;
   places=pendingRestore.places;folders=pendingRestore.folders;pendingRestore=null;
-  openFolders=openFolders.filter(id=>id===LOOSE||id===REG||folders.some(f=>f.id===id));
+  openFolders=openFolders.filter(id=>id===LOOSE||id===REG||id===HAI||folders.some(f=>f.id===id));
   sel=-1;save();saveFolders();saveOpen();render();closeRestore();
   sFanfare();toast(places.length+'件を復元しました');
 }
