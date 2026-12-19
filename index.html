@@ -1616,7 +1616,24 @@ function setDetZui(n){
 /* ── 随時集荷を選んで呼び出す ──
    区で作ったフォルダ（f.ku）なら、その区の随時集荷の場所を一覧にして、押したものだけをコピーして入れる */
 let zuiFi=-1,zuiSel=new Set(),zuiKind='zui';   // zuiKind：ku＝定時集荷の一覧、zui＝随時集荷の一覧
-function zuiMasters(n,kind){return places.filter(p=>+p[kind||'zui']===n&&!(p.folder&&folders.some(f=>f.id===p.folder&&f.trashed)));}
+// 定時・随時の区を付けた場所（もとの場所）は、入っているフォルダがゴミ箱にあっても一覧に出す。
+//   同じ住所で同じ区の場所がほかにあれば、ゴミ箱のほうは出さない（2つ並ばないように）
+const addrKey=p=>(p.addr||'').replace(/[\s　]+/g,'')||p.name;
+function inTrash(p){return !!p.folder&&folders.some(f=>f.id===p.folder&&f.trashed);}
+function zuiMasters(n,kind){
+  const k=kind||'zui',all=places.filter(p=>+p[k]===n),live=all.filter(p=>!inTrash(p));
+  const have=new Set(live.map(addrKey));
+  return live.concat(all.filter(p=>{if(!inTrash(p)||have.has(addrKey(p)))return false;have.add(addrKey(p));return true;}));
+}
+// フォルダを完全に消すときに残す場所：定時・随時の区を付けた場所。同じ住所・同じ区の場所がほかに残っていれば、残さなくてよい
+function keepOnPurge(fid){
+  const rest=places.filter(p=>p.folder!==fid),keep=[];
+  places.filter(p=>p.folder===fid&&(p.ku||p.zui)).forEach(p=>{
+    const dup=rest.concat(keep).some(x=>addrKey(x)===addrKey(p)&&(!p.ku||+x.ku===+p.ku)&&(!p.zui||+x.zui===+p.zui));
+    if(!dup)keep.push(p);
+  });
+  return keep;
+}
 function zuiKus(fi){
   const f=folders[fi];
   const ks=f&&Array.isArray(f.ku)&&f.ku.length?f.ku:[1,2,3,4,5,6,7];
@@ -1903,17 +1920,19 @@ function bulkAdd(){
 let confirmFn=null;
 function askDelFolder(fi){
   const f=folders[fi];
-  const n=places.filter(p=>p.folder===f.id).length;
+  const k=keepOnPurge(f.id).length,n=places.filter(p=>p.folder===f.id).length-k;
   document.getElementById('cfTitle').textContent='フォルダ「'+f.name+'」を完全に消しますか？';
-  document.getElementById('cfSub').textContent=(n?'中に入っている '+n+' 件の場所も一緒に消えます。':'中に場所は入っていません。')+'\nもう元には戻せません。';
+  document.getElementById('cfSub').textContent=(n?'中に入っている '+n+' 件の場所も一緒に消えます。':k?'':'中に場所は入っていません。')+(k?'定時・随時を付けた '+k+' 件は、消さずに「フォルダに入っていない場所」に残します。':'')+'\nもう元には戻せません。';
   confirmFn=()=>{
     const cur=sel>=0?places[sel]:null;
-    places=places.filter(p=>p.folder!==f.id);
+    const keep=keepOnPurge(f.id);
+    places=places.filter(p=>p.folder!==f.id||keep.includes(p));
+    keep.forEach(p=>{delete p.folder;delete p.done;});
     folders=folders.filter(x=>x.id!==f.id);
     openFolders=openFolders.filter(x=>x!==f.id);
     sel=cur?places.indexOf(cur):-1;
     save();saveFolders();saveOpen();render();
-    sDel();toast('📁 '+f.name+' を削除しました');
+    sDel();toast('📁 '+f.name+' を削除しました'+(keep.length?'（定時・随時の '+keep.length+' 件は残しました）':''));
   };
   document.getElementById('confirmModal').classList.add('show');
   sSelect();
