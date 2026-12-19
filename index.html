@@ -925,11 +925,6 @@ body{position:fixed;inset:0;width:100%}
       <label>フォルダの名前</label>
       <input id="fdName" type="text" placeholder="例：月曜の集荷ルート">
     </div>
-    <div class="ff">
-      <label>定時集荷の場所を入れる（今日走る区を押す。いくつでも選べます）</label>
-      <div class="ku-pick" id="fdKu"></div>
-      <div class="bk-msg" id="fdKuMsg"></div>
-    </div>
     </div>
   </div>
 </div>
@@ -1558,11 +1553,12 @@ function fitOpenList(){
   return list;
 }
 window.addEventListener('resize',()=>fitOpenList());
+// フォルダの名前は、はじめからその日の日付（例：12/19）を入れておく。書きかえもできる
+function todayName(){const d=new Date();return (d.getMonth()+1)+'/'+d.getDate();}
 function openFolderForm(){
-  document.getElementById('fdName').value='';
-  fdKuSel=[];fdKuDraw();
+  document.getElementById('fdName').value=todayName();
   document.getElementById('folderForm').classList.add('show');
-  document.getElementById('fdName').focus();
+  document.getElementById('fdName').focus();document.getElementById('fdName').select();
   sSelect();
 }
 function closeFolderForm(){
@@ -1573,51 +1569,16 @@ function closeFolderForm(){
 document.getElementById('folderForm').addEventListener('click',function(e){if(e.target===this)closeFolderForm();});
 document.getElementById('fdName').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)addFolder();});
 function addFolder(){
-  let name=document.getElementById('fdName').value.trim();
-  // 名前が空でも区を選んでいれば「1区・3区 12/17」のように自動で付ける
-  if(!name&&fdKuSel.length){const d=new Date();name=fdKuSel.map(n=>n+'区').join('・')+' '+(d.getMonth()+1)+'/'+d.getDate();}
-  if(!name){sErr();toast('フォルダの名前を入力してください');return;}
+  const name=document.getElementById('fdName').value.trim()||todayName();   // 空のときも日付にする
   const id='f'+Date.now().toString(36);
-  const nf={id,name};if(fdKuSel.length)nf.ku=fdKuSel.slice();
-  folders.push(nf);openFolders=[id];sel=-1;
-  const n=kuCopyInto(id,fdKuSel);
+  folders.push({id,name});openFolders=[id];sel=-1;
   save();saveFolders();saveOpen();render();
-  closeFolderForm();sAdd();toast('📁 '+name+' を作りました'+(fdKuSel.length?'（定時集荷 '+n+' 件）':''));
+  closeFolderForm();sAdd();toast('📁 '+name+' を作りました');
 }
 /* ── 定時集荷の区（1〜7区） ──
-   場所の詳細で「定時集荷」の区を付けておく（p.ku）。フォルダを作るときに区を選ぶと、
-   その区の場所をコピーして新しいフォルダに入れる（もとの場所はそのまま。コピーには区を付けず、kuFrom に区を覚える） */
+   場所の詳細で「定時集荷」の区を付けておく（p.ku）。一覧に区の印が出る。
+   前に区を選んで作ったフォルダの場所は kuFrom に区を覚えている */
 const KU_MAX=7;
-let fdKuSel=[];
-function kuMasters(n){return places.filter(p=>+p.ku===n&&!(p.folder&&folders.some(f=>f.id===p.folder&&f.trashed)));}
-function fdKuDraw(){
-  let h='';
-  for(let n=1;n<=KU_MAX;n++){
-    const c=kuMasters(n).length;
-    h+=`<button type="button" class="ku-btn k${n}${fdKuSel.includes(n)?' on':''}" onclick="fdKuToggle(${n})">${n}区<small>${c}件</small></button>`;
-  }
-  document.getElementById('fdKu').innerHTML=h;
-  const tot=fdKuSel.reduce((a,n)=>a+kuMasters(n).length,0);
-  document.getElementById('fdKuMsg').textContent=fdKuSel.length?fdKuSel.map(n=>n+'区').join('・')+' の場所 '+tot+' 件を、このフォルダにコピーして入れます':'区を付けた場所は、場所の「詳細」で設定できます';
-}
-function fdKuToggle(n){
-  const i=fdKuSel.indexOf(n);
-  if(i>=0)fdKuSel.splice(i,1);else{fdKuSel.push(n);fdKuSel.sort((a,b)=>a-b);}
-  fdKuDraw();sCursor();
-}
-// 選んだ区の場所をフォルダにコピーする（同じ住所が2つ入らないようにする）。入れた件数を返す
-function kuCopyInto(fid,list){
-  const have=new Set(places.filter(p=>p.folder===fid).map(p=>(p.addr||'').replace(/[\s　]+/g,'')));
-  let n=0;
-  list.forEach(k=>kuMasters(k).forEach(m=>{
-    const key=(m.addr||'').replace(/[\s　]+/g,'');
-    if(have.has(key))return;have.add(key);
-    const q=JSON.parse(JSON.stringify(m));
-    delete q.ku;delete q.zui;delete q.done;q.folder=fid;q.kuFrom=k;
-    places.push(q);n++;
-  }));
-  return n;
-}
 // フォルダに呼び出したコピー（kuFrom がある場所）で直したことは、もとの場所（その区の場所）にも覚えておく。
 //   次の日にまた呼び出したとき、直したピンの位置・備考・名前・アイコンがそのまま出る
 //   key：もとの場所を探す住所（住所を書きかえたときは、書きかえる前の住所を渡す）
