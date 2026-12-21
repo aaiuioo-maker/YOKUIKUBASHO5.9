@@ -969,6 +969,9 @@ body{position:fixed;inset:0;width:100%}
       <label>フォルダの名前</label>
       <input id="fdName" type="text" placeholder="例：月曜の集荷ルート">
     </div>
+    <!-- 登録場所フォルダの場所をぜんぶ出す。押したものを、作るフォルダに入れる -->
+    <div class="bk-msg" id="ffCnt" style="padding:8px 14px 0"></div>
+    <div id="ffList"></div>
     </div>
   </div>
 </div>
@@ -1677,9 +1680,48 @@ window.addEventListener('resize',()=>fitOpenList());
 function todayName(){const d=new Date();return (d.getMonth()+1)+'/'+d.getDate();}
 function openFolderForm(){
   document.getElementById('fdName').value=todayName();
+  ffSel=new Map();ffDraw();
   document.getElementById('folderForm').classList.add('show');
-  document.getElementById('fdName').focus();document.getElementById('fdName').select();
+  // 登録場所があるときは、キーボードで一覧がかくれないよう、名前の欄にはすぐ入らない
+  if(!places.some(p=>isReg(p)&&!folderOf(p))){document.getElementById('fdName').focus();document.getElementById('fdName').select();}
   sSelect();
+}
+/* フォルダを作るときに、登録場所フォルダの場所（定時・随時・山）をぜんぶ一覧にして、押したものを入れる。
+   ffSel：場所の番号 → どの登録から選んだか（ku・zui・yama）。同じ場所がいくつかの登録にあっても1つだけ入れる */
+let ffSel=new Map();
+function ffDraw(){
+  const row=(m,k,col)=>{
+    const i=places.indexOf(m);
+    return `<label class="zui-row ${col}"><input type="checkbox" data-i="${i}" ${ffSel.has(i)?'checked':''} onchange="ffPick(${i},'${k}',this.checked)">
+      <span><b>${esc(m.name)}</b><small>${esc(m.addr||'')}</small></span></label>`;
+  };
+  let h='';
+  ['ku','zui'].forEach(k=>{
+    for(let n=1;n<=KU_MAX;n++){
+      const ms=zuiMasters(n,k);
+      if(ms.length)h+=`<div class="zui-ku ${regCol(k,n)}">${REG_LABEL[k]} ${n}区</div>`+ms.map(m=>row(m,k,regCol(k,n))).join('');
+    }
+  });
+  [1,2].forEach(n=>{
+    const ms=zuiMasters(n,'yama');if(!ms.length)return;
+    h+=`<div class="zui-ku ${regCol('yama',n)}">${YAMA[n]}</div>`;
+    [...YAMA_AREAS,'その他'].forEach((ar,k)=>{
+      const xs=ms.filter(m=>yamaArea(m.addr)===ar);
+      if(xs.length)h+=`<div class="zui-ar ar${k+1}">${ar}（${xs.length}件）</div>`+xs.map(m=>row(m,'yama','ar'+(k+1))).join('');
+    });
+  });
+  document.getElementById('ffList').innerHTML=h;
+  ffCnt();
+}
+function ffCnt(){
+  const has=!!document.getElementById('ffList').innerHTML;
+  document.getElementById('ffCnt').textContent=!has?'':ffSel.size?ffSel.size+' 件を入れて作ります':'📌 登録場所から、入れる場所を押してください（押さなくても作れます）';
+}
+function ffPick(i,k,on){
+  if(on){if(!ffSel.has(i))ffSel.set(i,k);}else ffSel.delete(i);
+  // 同じ場所がほかの登録にも出ていれば、そちらのチェックもそろえる
+  document.querySelectorAll('#ffList input[data-i="'+i+'"]').forEach(x=>x.checked=on);
+  sCursor();ffCnt();
 }
 function closeFolderForm(){
   document.getElementById('folderForm').classList.remove('show');
@@ -1692,8 +1734,19 @@ function addFolder(){
   const name=document.getElementById('fdName').value.trim()||todayName();   // 空のときも日付にする
   const id='f'+Date.now().toString(36);
   folders.push({id,name});openFolders=[id];sel=-1;
+  // 一覧で押した登録場所を、写しにして入れる（「⛰ 山」などから入れるのと同じ形）
+  let n=0;
+  [...ffSel.keys()].sort((a,b)=>a-b).forEach(i=>{
+    const m=places[i];if(!m)return;
+    const k=ffSel.get(i);
+    const q=JSON.parse(JSON.stringify(m));
+    REGS.forEach(r=>{delete q[r];delete q[r+'From'];});delete q.done;delete q.hai;delete q.sh;q.folder=id;
+    q[k+'From']=+m[k];
+    places.push(q);n++;
+  });
+  ffSel=new Map();
   save();saveFolders();saveOpen();render();
-  closeFolderForm();sAdd();toast('📁 '+name+' を作りました');
+  closeFolderForm();sAdd();toast('📁 '+name+' を作りました'+(n?'（'+n+' 件を入れました）':''));
 }
 /* ── 定時集荷の区（1〜7区） ──
    場所の詳細で区を付けると（定時 p.ku・随時 p.zui）、もとの場所が「登録場所フォルダ」に入る。
