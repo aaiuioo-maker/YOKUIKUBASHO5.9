@@ -4531,12 +4531,14 @@ window.CC_EXTRA = [...BLOCKS, ...MOBS, ...MC2, ...MC3, ...MC4, ...MC5];
   video.addEventListener('ended', close);
 })();
 </script>
-<!-- 更新した日時（GitHub に反映した日時が自動で出る）。オープニングの「タップして…」の下にだけ小さく出す。オープニングがなければ出さない -->
+<!-- 更新した日時（GitHub に反映した日時が自動で出る）。オープニングの「タップして…」の下に小さく出す。オープニングがなければ、いちばん下の「効果音」のボタンの下に出す -->
 <script>(function(){var d=new Date(document.lastModified);if(isNaN(d)||Math.abs(Date.now()-d)<5000)return;function p(n){return('0'+n).slice(-2);}
 var e=document.createElement('div');e.id='appVer';e.textContent='更新 '+d.getFullYear()+'/'+p(d.getMonth()+1)+'/'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());
 e.style.cssText='display:block;width:100%;text-align:center;font:11px/1.4 sans-serif;color:inherit;opacity:.6;margin-top:8px;pointer-events:none;';
 var t=document.querySelector('#opgo,#op-press,#op-start,#tapHint,#opPressText,#startBtn,.op-press-text');
 if(t){t.insertAdjacentElement('afterend',e);return;}
-var o=document.querySelector('#opening,#openingScreen,#startBox');if(o)o.appendChild(e);})();</script>
+var o=document.querySelector('#opening,#openingScreen,#startBox');if(o){o.appendChild(e);return;}
+// オープニングがないときは、いちばん下（「効果音」のボタンの下）に出す
+var s=document.getElementById('seBtn');if(s){e.style.marginTop='-28px';e.style.marginBottom='40px';e.style.fontSize='12px';s.insertAdjacentElement('afterend',e);}})();</script>
 </body>
 </html>
