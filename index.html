@@ -1696,11 +1696,10 @@ function ffDraw(){
       <span><b>${esc(m.name)}</b><small>${esc(m.addr||'')}</small></span></label>`;
   };
   let h='';
-  ['ku','zui'].forEach(k=>{
-    for(let n=1;n<=KU_MAX;n++){
-      const ms=zuiMasters(n,k);
-      if(ms.length)h+=`<div class="zui-ku ${regCol(k,n)}">${REG_LABEL[k]} ${n}区</div>`+ms.map(m=>row(m,k,regCol(k,n))).join('');
-    }
+  // 並びは 1区の定時 → 1区の随時 → 2区の定時 → 2区の随時 … の順
+  for(let n=1;n<=KU_MAX;n++)['ku','zui'].forEach(k=>{
+    const ms=zuiMasters(n,k);
+    if(ms.length)h+=`<div class="zui-ku ${regCol(k,n)}">${n}区の${k==='ku'?'定時':'随時'}</div>`+ms.map(m=>row(m,k,regCol(k,n))).join('');
   });
   [1,2].forEach(n=>{
     const ms=zuiMasters(n,'yama');if(!ms.length)return;
@@ -1742,6 +1741,8 @@ function addFolder(){
     const q=JSON.parse(JSON.stringify(m));
     REGS.forEach(r=>{delete q[r];delete q[r+'From'];});delete q.done;delete q.hai;delete q.sh;q.folder=id;
     q[k+'From']=+m[k];
+    // 作ったときは時間を入れない（もとの場所の時間はそのまま残す。tOff：時間を外した写しのしるし）
+    if(q.time){delete q.time;q.tOff=1;}
     places.push(q);n++;
   });
   ffSel=new Map();
@@ -1770,6 +1771,8 @@ function kuSync(p,key){
   const m=ms.find(x=>x.name===p.name)||(ms.length===1?ms[0]:null);   // 同じ住所に何件もあるときは、名前が同じものだけ
   if(!m)return;
   ['name','addr','time','note','icon','geo','sp'].forEach(f=>{
+    // 時間を外して入れた写しは、時間が空でも、もとの場所の時間を消さない
+    if(f==='time'&&p.tOff){if(!p.time)return;delete p.tOff;}
     if(p[f]===undefined||p[f]===''){delete m[f];}else m[f]=JSON.parse(JSON.stringify(p[f]));
   });
 }
