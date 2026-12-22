@@ -320,6 +320,20 @@ body{position:fixed;inset:0;width:100%}
 .mv-tm button.cr{border-color:#e02020;color:#e02020}.mv-tm button.cr.on{background:#e02020;color:#fff}
 .mv-tm button.cg{border-color:#1e9e45;color:#1e9e45}.mv-tm button.cg.on{background:#1e9e45;color:#fff}
 .mv-tm button.cy{border-color:#f2c200;color:#7a6000}.mv-tm button.cy.on{background:#f2c200;border-color:#f2c200;color:#222}
+/* 山全体の地図：押して選ぶピンと、下の帯 */
+.yama-map{margin:0 0 8px;color:#7a4a21;border-color:#a9794a}
+.mv-pin.pk{background:var(--kc);font-size:13px}
+.mv-pin.pk.on{background:#111;color:#ffe14d;border-color:#ffe14d;transform:scale(1.2);font-size:15px}
+.leaflet-tooltip.mv-name.pk{border-color:#999}
+.leaflet-tooltip-top.mv-name.pk:before{border-top-color:#999}
+.leaflet-tooltip.mv-name.pk.on{background:#ffe14d;border-color:#111}
+.mv-far .mv-name.pk:not(.on){display:none}   /* 引いて見ているときは、重なるので名前をかくす */
+#mvBar{display:none;flex-shrink:0;align-items:center;gap:8px;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);background:var(--app-surface);border-top:.5px solid var(--app-border)}
+#mapView.yama #mvBar{display:flex}
+#mvPickN{flex:1;font-size:14px;font-weight:700}
+#mvBar button{border:none;border-radius:10px;padding:12px 12px;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;background:#f0f0f0;color:#333}
+#mvBar button.go{background:var(--app-blue);color:#fff}
+#mvBar button:disabled{opacity:.4}
 /* 地図の長押しで、文字の選択やメニューが出ないようにする */
 #mvMap{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 /* 地図の吹き出しの「時間指定」 */
@@ -909,6 +923,7 @@ body{position:fixed;inset:0;width:100%}
         <button class="add-btn ripple-host" style="padding-left:4px;padding-right:4px;white-space:nowrap" onclick="openBulk()">📷 画像からまとめて登録</button>
       </div>
       <div id="regSec" style="margin-top:10px"></div>
+      <div id="yamaMapSec" style="margin-top:10px"></div>
       <div id="haiSec" style="margin-top:10px"></div>
       <div id="hiddenSec"></div>
       <div id="trashSec"></div>
@@ -1094,6 +1109,33 @@ body{position:fixed;inset:0;width:100%}
     </div>
     <!-- 現在地（右下）。押すと自分の位置を赤い丸で出して、そこへ移動する -->
     <button class="mv-loc" id="mvLoc" onclick="locateMe()" aria-label="現在地"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2.9L13.4 21z"/></svg></button>
+  </div>
+  <!-- 山全体の地図のときだけ出る帯 -->
+  <div id="mvBar">
+    <div id="mvPickN"></div>
+    <button type="button" id="mvPickClr" onclick="mvPick=[];drawPins();sCursor()">選び直す</button>
+    <button type="button" class="go" id="mvPickGo" onclick="openPick()">📁 フォルダに入れる</button>
+  </div>
+</div>
+
+<!-- 山全体の地図で選んだ場所を入れるフォルダを決めるシート -->
+<div class="overlay top" id="pickForm" style="z-index:380">
+  <div class="add-sheet">
+    <div class="add-head">
+      <button class="ah-btn ripple-host" onclick="closePick()">キャンセル</button>
+      <div class="add-title" id="pickTitle"></div>
+      <button class="ah-btn ok ripple-host" onclick="pickAdd()">入れる</button>
+    </div>
+    <div class="add-body">
+    <div class="ff">
+      <label>入れるフォルダ</label>
+      <select id="pickTo" onchange="document.getElementById('pickNew').style.display=this.value?'none':''"></select>
+    </div>
+    <div class="ff" id="pickNew">
+      <label>新しいフォルダの名前</label>
+      <input id="pickName" type="text">
+    </div>
+    </div>
   </div>
 </div>
 
@@ -1580,6 +1622,8 @@ function render(){
   put('haiSec',secCard(HAI,-3,'📦','配達場所フォルダ',all.filter(([p])=>secOf(p)===HAI),
     '<button class="fd-clr hai-load ripple-host" onclick="haiLoad()">📥 指定場所配達一覧から読み込む</button>'+
     '<div class="hai-all">'+[1,2].map(n=>{const c=haiNot(n).length;return c?`<button class="fd-clr hai-load ripple-host" onclick="haiYama(${n})">${n===1?'⛰':'📍'} ぜんぶ<br>「${YAMA[n]}」に（${c}件）</button>`:'';}).join('')+'</div>'));
+  const yn=zuiMasters(1,'yama').length;
+  document.getElementById('yamaMapSec').innerHTML=yn?`<button class="add-btn yama-map ripple-host" onclick="openYamaMap()">⛰ 山全体の地図を見る（${yn}件）</button>`:'';
   // フォルダ：タップで開いて中身を見る
   // しまったフォルダ（f.hidden）は一覧に出さず、下の「しまったフォルダ」にまとめる
   const shown=folders.map((f,fi)=>[f,fi]).filter(([f])=>!f.hidden&&!f.trashed);
@@ -1760,6 +1804,15 @@ function closeFolderForm(){
 }
 document.getElementById('folderForm').addEventListener('click',function(e){if(e.target===this)closeFolderForm();});
 document.getElementById('fdName').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)addFolder();});
+// 登録した場所 m の写しを、フォルダ id に入れる形で作る（k：どの登録から選んだか）
+function regToFolder(m,k,id){
+  const q=regCopy(m);
+  REGS.forEach(r=>delete q[r]);
+  q.folder=id;q[k+'From']=+m[k];
+  // 時間は入れない（もとの場所の時間はそのまま残す。tOff：時間を外した写しのしるし）
+  if(q.time){delete q.time;q.tOff=1;}
+  return q;
+}
 function addFolder(){
   const name=document.getElementById('fdName').value.trim()||todayName();   // 空のときも日付にする
   const id='f'+Date.now().toString(36);
@@ -1768,13 +1821,7 @@ function addFolder(){
   let n=0;
   [...ffSel.keys()].sort((a,b)=>a-b).forEach(i=>{
     const m=places[i];if(!m)return;
-    const k=ffSel.get(i);
-    const q=JSON.parse(JSON.stringify(m));
-    REGS.forEach(r=>{delete q[r];delete q[r+'From'];});delete q.done;delete q.hai;delete q.sh;q.folder=id;
-    q[k+'From']=+m[k];
-    // 作ったときは時間を入れない（もとの場所の時間はそのまま残す。tOff：時間を外した写しのしるし）
-    if(q.time){delete q.time;q.tOff=1;}
-    places.push(q);n++;
+    places.push(regToFolder(m,ffSel.get(i),id));n++;
   });
   ffSel=new Map();
   save();saveFolders();saveOpen();render();
@@ -1831,7 +1878,7 @@ function regOf(p){
 // 登録場所フォルダに入れる「もとの場所」を、p の写しから作る
 function regCopy(p){
   const m=JSON.parse(JSON.stringify(p));
-  ['folder','done','hai','sh','pin','kuFrom','zuiFrom','yamaFrom'].forEach(k=>delete m[k]);
+  ['folder','done','hai','sh','hy','pin','kuFrom','zuiFrom','yamaFrom'].forEach(k=>delete m[k]);
   return m;
 }
 // ふつうのフォルダの中に、区の付いた場所があれば、もとの場所を登録場所フォルダへ移し、フォルダには写しを残す。
@@ -1853,6 +1900,37 @@ function regFix(){
     else places.push(regCopy(p));
     REGS.forEach(k=>{if(p[k])p[k+'From']=+p[k];delete p[k];});
   });
+  return yamaFix()||ch;
+}
+// 「山の配達」（yama が 1）のもとの場所は、登録場所フォルダではなく配達場所フォルダに置く。変えたら true
+//   配達場所フォルダに同じ場所がもうあれば、1つにまとめる。hy：読み込みではなく、登録から移した場所のしるし
+function yamaFix(){
+  const ms=places.filter(p=>+p.yama===1&&!folderOf(p)&&!p.hai);
+  if(ms.length&&!localStorage.getItem('map_places_before_yama')){
+    // はじめて移す前の一覧を、念のため1回だけ取っておく
+    try{localStorage.setItem('map_places_before_yama',localStorage.getItem(KEY)||'[]');}catch(_){}
+  }
+  let ch=false;
+  ms.forEach(m=>{
+    ch=true;
+    const a=nkAddr(m.addr);
+    const h=a&&places.find(x=>x!==m&&x.hai&&!folderOf(x)&&nkAddr(x.addr)===a&&(x.name===m.name||regOf(x)===m));
+    if(!h){m.hai=1;m.hy=1;return;}
+    // 直したことは、いつも登録のほう（m）に覚えてあるので、それを使う
+    ['name','time','note','icon','geo','sp',...REGS].forEach(f=>{if(m[f])h[f]=m[f];});
+    REGS.forEach(k=>delete h[k+'From']);
+    const i=places.indexOf(m);places.splice(i,1);
+    const j=places.indexOf(h),fix=x=>x===i?j:x>i?x-1:x;
+    sel=fix(sel);detIdx=fix(detIdx);
+  });
+  places.filter(p=>p.hai&&!folderOf(p)).forEach(p=>{
+    // しるしだけ残っていて、登録のほうがもう無い「山の配達」は、この場所をそのまま登録にする
+    if(+p.yamaFrom===1&&!isReg(p)&&!regOf(p)){p.yama=1;delete p.yamaFrom;ch=true;return;}
+    if(+p.yama===1)return;
+    // 「山の配達」をやめた場所：登録から移したものは元のフォルダへ。読み込んだものは残して、ほかの登録は登録場所フォルダへ
+    if(p.hy){delete p.hai;delete p.hy;ch=true;}
+    else if(isReg(p)){places.push(regCopy(p));REGS.forEach(k=>{if(p[k])p[k+'From']=+p[k];delete p[k];});ch=true;}
+  });
   return ch;
 }
 // 詳細画面で区を押したとき：もとの場所に区を付け外しする。まだ登録していなければ、登録場所フォルダに作る
@@ -1866,10 +1944,13 @@ function setReg(k,n,label){
   if(m!==p){
     REGS.forEach(f=>{if(m[f])p[f+'From']=+m[f];else delete p[f+'From'];});
     if(!left){const i=places.indexOf(m);places.splice(i,1);if(detIdx>i)detIdx--;if(sel>i)sel--;else if(sel===i)sel=-1;}
-  }else{openFolders=[secOf(p)];saveOpen();sel=detIdx;}
+  }else{
+    regFix();   // 山の配達にしたら配達場所フォルダへ移る。移った先を開く
+    openFolders=[secOf(places[detIdx])];saveOpen();sel=detIdx;
+  }
   save();render();showDetKu();
-  if(on){sAdd();toast(p.name+' を '+(k==='yama'?'':label+' ')+regName(k,n)+' にしました'+(isNew?'（登録場所フォルダに入れました）':''));}
-  else{sCursor();toast(p.name+' の'+label+(k==='yama'?'の指定を外しました':'の区を外しました')+(left?'':'（登録場所フォルダから外しました）'));}
+  if(on){sAdd();toast(p.name+' を '+(k==='yama'?'':label+' ')+regName(k,n)+' にしました'+(k==='yama'&&n===1?'（配達場所フォルダに入ります）':isNew?'（登録場所フォルダに入れました）':''));}
+  else{sCursor();toast(p.name+' の'+label+(k==='yama'?'の指定を外しました':'の区を外しました')+(left?'':'（登録から外しました）'));}
 }
 function setDetKu(n){setReg('ku',n,'定時集荷');}
 function setDetZui(n){setReg('zui',n,'随時集荷');}
@@ -1877,7 +1958,7 @@ function setDetYama(n){setReg('yama',n,'山');}
 /* ── 随時集荷を選んで呼び出す ──
    区で作ったフォルダ（f.ku）なら、その区の随時集荷の場所を一覧にして、押したものだけをコピーして入れる */
 let zuiFi=-1,zuiSel=new Set(),zuiKind='zui';   // zuiKind：ku＝定時集荷の一覧、zui＝随時集荷の一覧、yama＝山の一覧
-function zuiMasters(n,kind){return places.filter(p=>+p[kind||'zui']===n);}   // もとの場所は、いつも登録場所フォルダにある
+function zuiMasters(n,kind){return places.filter(p=>+p[kind||'zui']===n);}   // もとの場所は、登録場所フォルダ（山の配達は配達場所フォルダ）にある
 function zuiKus(fi){
   const f=folders[fi];
   const ks=f&&Array.isArray(f.ku)&&f.ku.length?f.ku:[1,2,3,4,5,6,7];
@@ -2010,6 +2091,11 @@ function haiPut(list){
       for(const p of olds)if(same(p.sh,e)){hit.set(e,p);olds.delete(p);break;}
     });
   });
+  es.forEach(e=>{
+    if(hit.has(e))return;
+    const p=places.find(x=>x.hai&&x.hy&&!folderOf(x)&&x.name===(e.n||e.a)&&nkAddr(x.addr)===nkAddr(e.a));
+    if(p){delete p.hy;p.sh=e;if(e.p)p.sp=e.p;hit.set(e,p);}
+  });
   let add=0,upd=0;
   es.forEach(e=>{
     const p=hit.get(e),oldAddr=p&&p.addr,oldName=p&&p.name;
@@ -2031,28 +2117,29 @@ function haiPut(list){
 // 配達場所フォルダの場所を、いっぺんに「山の配達」（n=1）か「指定場所」（n=2）に登録する（詳細で1つずつ押すのと同じ）。
 //   もう片方になっている場所があるときは、ぜんぶ変えるか、まだの場所だけにするかを選べる
 const haiAll=()=>places.filter(p=>p.hai&&!folderOf(p));
-function haiNot(n){return haiAll().filter(p=>+p.yamaFrom!==n);}
+const yamaOf=p=>+(p.yama||p.yamaFrom)||0;
+function haiNot(n){return haiAll().filter(p=>yamaOf(p)!==n);}
 function haiSet(list,n,keep){
   let c=0;
   list.forEach(p=>{
     let m=regOf(p);
     if(!m){m=regCopy(p);places.push(m);}
     if(+m.yama!==n&&!(keep&&m.yama)){m.yama=n;c++;}
-    REGS.forEach(k=>{if(m[k])p[k+'From']=+m[k];else delete p[k+'From'];});
+    if(m!==p)REGS.forEach(k=>{if(m[k])p[k+'From']=+m[k];else delete p[k+'From'];});
     // 日付のフォルダに入っている写しのしるしも、同じに変える
     places.forEach(x=>{if(x.yamaFrom&&x.name===m.name&&nkAddr(x.addr)===nkAddr(m.addr))x.yamaFrom=+m.yama;});
   });
   save();render();sFanfare();toast((n===1?'⛰ ':'📍 ')+c+'件を「'+YAMA[n]+'」にしました');
 }
 function haiYama(n){
-  const all=haiNot(n),rest=all.filter(p=>!p.yamaFrom),oth=all.length-rest.length;if(!all.length)return;
+  const all=haiNot(n),rest=all.filter(p=>!yamaOf(p)),oth=all.length-rest.length;if(!all.length)return;
   document.getElementById('cfTitle').textContent=all.length+'件をぜんぶ「'+YAMA[n]+'」にしますか？';
-  document.getElementById('cfSub').textContent=(oth?'今「'+YAMA[3-n]+'」の '+oth+'件も「'+YAMA[n]+'」に変わります。\n':'')+'登録場所フォルダに入り、フォルダの「⛰ 山」から選べるようになります。配達場所フォルダの場所もそのまま残ります。';
+  document.getElementById('cfSub').textContent=(oth?'今「'+YAMA[3-n]+'」の '+oth+'件も「'+YAMA[n]+'」に変わります。\n':'')+(n===1?'配達場所フォルダに入ったまま、「⛰ 山」や「山全体の地図」から選べるようになります。':'登録場所フォルダに入り、フォルダの「⛰ 山」から選べるようになります。配達場所フォルダの場所もそのまま残ります。');
   const y=document.getElementById('cfYes');y.textContent='ぜんぶ「'+YAMA[n]+'」にする';y.className='sh-btn blue ripple-host';
   confirmFn=()=>haiSet(haiNot(n),n);
   if(oth&&rest.length){
     const t=document.getElementById('cfAlt');t.textContent='まだの '+rest.length+'件だけにする';t.style.display='';
-    confirmAltFn=()=>haiSet(haiAll().filter(p=>!p.yamaFrom),n,true);
+    confirmAltFn=()=>haiSet(haiAll().filter(p=>!yamaOf(p)),n,true);
   }
   document.getElementById('confirmModal').classList.add('show');sSelect();
 }
@@ -2434,7 +2521,7 @@ function openDetail(i){
   document.getElementById('detSp').textContent=p.sp||'';
   showDetTime();showDetKu();
   const ds=document.getElementById('detFolder');
-  ds.innerHTML=isReg(p)?folderOptions().replace('フォルダに入れない','📌 登録場所フォルダ'):p.hai?folderOptions().replace('フォルダに入れない','📦 配達場所フォルダ'):folderOptions();ds.value=folderOf(p);
+  ds.innerHTML=p.hai?folderOptions().replace('フォルダに入れない','📦 配達場所フォルダ'):isReg(p)?folderOptions().replace('フォルダに入れない','📌 登録場所フォルダ'):folderOptions();ds.value=folderOf(p);
   const dc=document.getElementById('detCopy');
   dc.innerHTML='<option value="-">別のフォルダにコピー…</option>'+folderOptions().replace('フォルダに入れない','よく行く場所（フォルダの外）');dc.value='-';
   document.getElementById('detailModal').classList.add('show');
@@ -2644,12 +2731,84 @@ function popupHTML(k){
     ${p.geo&&p.geo.manual&&(p.addr||!p.geo.pt)?`<button type="button" class="mv-fix back" onclick="mvFixReset(${k})">住所の位置にもどす（いまは手で直した位置）</button>`:''}
     </div>`;
 }
-async function openFolderMap(fi){
-  const f=folders[fi],ps=folderPlaces(fi);
+function openFolderMap(fi){return openMapOf(folders[fi].name,folderPlaces(fi),fi);}
+/* ── 山全体の地図：「山の配達」を全部出して、押したものをフォルダに入れる ── */
+let mvYama=false,mvPick=[];   // mvPick：選んだ場所（押した順）
+function openYamaMap(){mvPick=[];return openMapOf('⛰ 山全体の地図',zuiMasters(1,'yama'),-1);}
+function mvPickTog(p){
+  const i=mvPick.indexOf(p);
+  if(i<0){mvPick.push(p);sAdd();}else{mvPick.splice(i,1);sCursor();}
+  drawPins();
+}
+// 同じ位置に何件もあるときは、押せるように少しずつ丸くずらして出す（覚えている位置は変えない）
+function mvSpread(list){
+  const g=new Map(),out=new Map();
+  list.forEach(p=>{const x=geoOf(p);if(!x)return;const k=x.lat.toFixed(5)+','+x.lon.toFixed(5);if(!g.has(k))g.set(k,[]);g.get(k).push(p);});
+  g.forEach(ps=>ps.forEach((p,i)=>{
+    const x=geoOf(p);
+    if(ps.length===1){out.set(p,[x.lat,x.lon]);return;}
+    const r=Math.max(12,ps.length*4)/111000,t=Math.PI/2+2*Math.PI*i/ps.length;   // 12m くらいから
+    out.set(p,[x.lat+r*Math.cos(t),x.lon+r*Math.sin(t)/Math.cos(x.lat*Math.PI/180)]);
+  }));
+  return out;
+}
+function mvFar(){if(mvMap)mvMap.getContainer().classList.toggle('mv-far',mvYama&&mvMap.getZoom()<16);}
+function drawYama(){
+  mvLayer.clearLayers();mvMarks=[];
+  const at=mvSpread(mvList),pts=[],miss=[];
+  mvList.forEach(p=>{
+    const ll=at.get(p);
+    if(!ll){miss.push(p.name);return;}
+    const n=mvPick.indexOf(p),on=n>=0?' on':'',ar=YAMA_AREAS.indexOf(yamaArea(p.addr));
+    L.marker(ll,{zIndexOffset:n>=0?500:0,icon:L.divIcon({className:'',html:`<div class="mv-pin pk ar${ar<0?9:ar+1}${on}">${n>=0?n+1:'⛰'}</div>`,iconSize:[30,30],iconAnchor:[15,15]})})
+      .bindTooltip('<span class="mv-nm">'+esc(p.name||'')+'</span>',{permanent:true,interactive:true,direction:'top',offset:[0,-14],className:'mv-name pk'+on})
+      .on('click',()=>mvPickTog(p)).addTo(mvLayer);
+    pts.push(ll);
+  });
+  mvFar();
+  document.getElementById('mvSub').textContent=pts.length+'か所　アイコンを押して選んでください（近づくと名前が出ます）'+(miss.length?'　見つからない '+miss.length+'件：'+miss.slice(0,3).join('、')+(miss.length>3?' ほか':''):'');
+  document.getElementById('mvPickN').textContent=mvPick.length?mvPick.length+' 件':'0 件';
+  document.getElementById('mvPickClr').disabled=document.getElementById('mvPickGo').disabled=!mvPick.length;
+  return pts;
+}
+function openPick(){
+  if(!mvPick.length)return;
+  document.getElementById('pickTitle').textContent=mvPick.length+' 件をフォルダに入れる';
+  const to=document.getElementById('pickTo');
+  to.innerHTML=folderOptions().replace('フォルダに入れない','📁 新しいフォルダを作る');to.value='';
+  document.getElementById('pickNew').style.display='';
+  document.getElementById('pickName').value=todayName();
+  document.getElementById('pickForm').classList.add('show');
+  sSelect();
+}
+function closePick(){
+  document.getElementById('pickForm').classList.remove('show');
+  document.activeElement&&document.activeElement.blur();
+  sClose();
+}
+document.getElementById('pickForm').addEventListener('click',function(e){if(e.target===this)closePick();});
+function pickAdd(){
+  let f=folders.find(x=>x.id===document.getElementById('pickTo').value);
+  const isNew=!f;
+  if(isNew){f={id:'f'+Date.now().toString(36),name:document.getElementById('pickName').value.trim()||todayName()};folders.push(f);}
+  // もうそのフォルダに入っている場所は、2つにしない
+  const add=mvPick.filter(m=>!inFolder(m,f.id)),skip=mvPick.length-add.length;
+  add.forEach(m=>places.push(regToFolder(m,'yama',f.id)));
+  mvPick=[];openFolders=[f.id];sel=-1;
+  save();saveFolders();saveOpen();render();
+  closePick();closeFolderMap();
+  sAdd();toast('📁 '+f.name+(isNew?' を作って ':' に ')+add.length+' 件を入れました'+(skip?'（'+skip+' 件はもう入っています）':''));
+}
+// 地図の画面を開く。fi：フォルダの番号（-1 なら山全体の地図）
+async function openMapOf(title,ps,fi){
   if(!ps.length){sErr();toast('場所が入っていません');return;}
+  mvYama=fi<0;
+  document.getElementById('mapView').classList.toggle('yama',mvYama);
+  document.getElementById('mvPickN').textContent='';
+  document.getElementById('mvPickClr').disabled=document.getElementById('mvPickGo').disabled=true;
   const token=++mvToken;
   const sub=document.getElementById('mvSub');
-  document.getElementById('mvTitle').textContent=f.name;
+  document.getElementById('mvTitle').textContent=title;
   sub.textContent='地図を読み込み中…';
   document.getElementById('mapView').classList.add('show');
   sOpen();
@@ -2663,6 +2822,7 @@ async function openFolderMap(fi){
     L.DomEvent.disableClickPropagation(tabs);L.DomEvent.disableScrollPropagation(tabs);
     setBase(mvBaseKey);
     mvHoldInit();
+    mvMap.on('zoomend',mvFar);
   }
   if(mvLayer)mvLayer.remove();
   mvLayer=L.layerGroup().addTo(mvMap);
@@ -2670,7 +2830,9 @@ async function openFolderMap(fi){
   mvMap.invalidateSize();
   mvList=ps;mvFi=fi;
   sub.textContent='場所を探しています…';
-  const found=await Promise.all(ps.map(p=>geocode(p).catch(()=>null)));
+  // 数が多いことがあるので、6件ずつ探す
+  const todo=ps.slice();
+  await Promise.all(Array.from({length:6},async()=>{while(todo.length&&token===mvToken)await geocode(todo.shift()).catch(()=>null);}));
   if(token!==mvToken)return;
   save();
   const pts=drawPins();
@@ -2690,6 +2852,7 @@ function townOf(addr){
 // ピンを描く（番号は一覧の順番。19-21 の場所は赤、ほかは青）
 let mvFi=-1,mvMarks=[];
 function drawPins(){
+  if(mvYama)return drawYama();
   mvLayer.clearLayers();mvMarks=[];
   const pts=[],miss=[];
   mvList.forEach((p,k)=>{
@@ -2924,6 +3087,7 @@ swipeToClose('#folderForm .add-sheet',closeFolderForm,true);
 swipeToClose('#bulkForm .add-sheet',closeBulk,true);
 swipeToClose('#renameForm .add-sheet',closeRename,true);
 swipeToClose('#pinForm .add-sheet',closePin,true);
+swipeToClose('#pickForm .add-sheet',closePick,true);
 swipeToClose('#zuiForm .add-sheet',closeZui,true);
 swipeToClose('#haiForm .add-sheet',closeHai,true);
 // キーボードが出ているときの見えている画面の高さ（入力欄の部分の高さに使う）
