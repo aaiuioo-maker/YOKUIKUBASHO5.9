@@ -312,6 +312,16 @@ body{position:fixed;inset:0;width:100%}
 .mv-pin{width:30px;height:30px;border-radius:50%;background:var(--app-blue);color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;box-shadow:0 2px 6px rgba(0,0,0,.35)}
 /* 配達時間を指定した場所のピン：18-20 はオレンジ、19-21 は緑（指定なしは青のまま） */
 .mv-pin.t18{background:#f2c200;color:#222}
+/* 自分で選んだピンの色（時間指定の色より先に見る。集荷おわりの灰色がいちばん強い） */
+.mv-pin.cr{background:#e02020!important;color:#fff!important}
+.mv-pin.cg{background:#1e9e45!important;color:#fff!important}
+.mv-pin.cy{background:#f2c200!important;color:#222!important}
+.mv-tm.cl{grid-template-columns:repeat(4,1fr)}
+.mv-tm button.cr{border-color:#e02020;color:#e02020}.mv-tm button.cr.on{background:#e02020;color:#fff}
+.mv-tm button.cg{border-color:#1e9e45;color:#1e9e45}.mv-tm button.cg.on{background:#1e9e45;color:#fff}
+.mv-tm button.cy{border-color:#f2c200;color:#7a6000}.mv-tm button.cy.on{background:#f2c200;border-color:#f2c200;color:#222}
+/* 地図の長押しで、文字の選択やメニューが出ないようにする */
+#mvMap{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 /* 地図の吹き出しの「時間指定」 */
 .mv-tm{display:grid;grid-template-columns:repeat(3,1fr);align-items:center;gap:5px;margin:0 0 8px;font-size:12px;color:#444}
 .mv-tm span{grid-column:1/-1}
@@ -1083,6 +1093,23 @@ body{position:fixed;inset:0;width:100%}
   </div>
 </div>
 
+<!-- 地図を長押しして立てたピンの名前を入れるシート（地図より上に出す） -->
+<div class="overlay top" id="pinForm" style="z-index:380">
+  <div class="add-sheet">
+    <div class="add-head">
+      <button class="ah-btn ripple-host" onclick="closePin()">キャンセル</button>
+      <div class="add-title">ピンを立てる</div>
+      <button class="ah-btn ok ripple-host" onclick="savePin()">登録</button>
+    </div>
+    <div class="add-body">
+    <div class="ff">
+      <label>場所の名前</label>
+      <input id="pinName" type="text" placeholder="場所の名前">
+    </div>
+    </div>
+  </div>
+</div>
+
 <!-- 削除の確認シート -->
 <div class="overlay" id="confirmModal" style="z-index:380">
   <div class="sheet">
@@ -1800,7 +1827,7 @@ function regOf(p){
 // 登録場所フォルダに入れる「もとの場所」を、p の写しから作る
 function regCopy(p){
   const m=JSON.parse(JSON.stringify(p));
-  ['folder','done','hai','sh','kuFrom','zuiFrom','yamaFrom'].forEach(k=>delete m[k]);
+  ['folder','done','hai','sh','pin','kuFrom','zuiFrom','yamaFrom'].forEach(k=>delete m[k]);
   return m;
 }
 // ふつうのフォルダの中に、区の付いた場所があれば、もとの場所を登録場所フォルダへ移し、フォルダには写しを残す。
@@ -2451,8 +2478,11 @@ function moveFolder(fid){
   toast(f?'📁 '+f.name+' に入れました':'フォルダから出しました');
 }
 function goMap(type,p){
-  const q=encodeURIComponent(p.addr||p.name);
+  // 長押しで立てたピンで住所がまだ無いときは、名前ではなく位置（緯度,経度）で開く
+  const pt=!p.addr&&p.geo&&p.geo.pt?p.geo:null;
+  const q=encodeURIComponent(pt?pt.lat+','+pt.lon:p.addr||p.name);
   if(type==='copy'){
+    if(pt){sErr();toast('この場所には、まだ住所が入っていません');return;}
     // ゼンリン住宅地図の検索に貼り付けるため。コピーするだけで、ページは開かない
     copyText(p.addr||p.name);
     sAdd();toast('住所をコピーしました');
@@ -2555,9 +2585,11 @@ function cleanAddr(a){
   }
   return a.trim();
 }
+// 覚えている位置。長押しで立てたピン（geo.pt）は、名前や住所を変えても同じ位置のまま使う
+function geoOf(p){return p.geo&&(p.geo.pt||p.geo.q===cleanAddr(p.addr||p.name))?p.geo:null;}
 async function geocode(p){
   const a=cleanAddr(p.addr||p.name);
-  if(p.geo&&p.geo.q===a)return p.geo;
+  if(geoOf(p))return p.geo;
   // 見つからなければ、空白の後ろ（建物名など）を外してもう一度探す
   const tries=[a];
   const head=a.split(/[\s　]+/)[0];
@@ -2573,6 +2605,17 @@ async function geocode(p){
   }
   return null;
 }
+// ピンの色（p.pin）：自分で選んだ色。選ばなければ、時間指定の色か青
+const PINS=[['r','赤'],['g','緑'],['y','黄色']];
+function pinCls(p){return PINS.some(x=>x[0]===p.pin)?' c'+p.pin:'';}
+function mvSetPin(k,c){
+  const p=mvList[k];if(!p)return;
+  if(c)p.pin=c;else delete p.pin;
+  save();
+  mvMap.closePopup();drawPins();
+  const n=PINS.find(x=>x[0]===c);
+  sAdd();toast(p.name+' のピンを'+(n?n[1]+'に':'元の色に')+'しました');
+}
 function popupHTML(k){
   const p=mvList[k];
   const opts=mvList.map((_,j)=>`<option value="${j}"${j===k?' selected':''}>${j+1}</option>`).join('');
@@ -2583,6 +2626,10 @@ function popupHTML(k){
       <button type="button" class="${!isPreset(p.time)?'on':''}" onclick="mvSetTime(${k},'')">なし</button>
       ${TIMES.map(([t,s,c])=>`<button type="button" class="${c}${p.time===t?' on':''}" onclick="mvSetTime(${k},'${t}')">${s}</button>`).join('')}
     </div>
+    <div class="mv-tm cl"><span>ピンの色</span>
+      <button type="button" class="${!pinCls(p)?'on':''}" onclick="mvSetPin(${k},'')">元の色</button>
+      ${PINS.map(([c,s])=>`<button type="button" class="c${c}${p.pin===c?' on':''}" onclick="mvSetPin(${k},'${c}')">${s}</button>`).join('')}
+    </div>
     <div class="mv-pop-btns">
       <button style="background:#1a6ed8" onclick="goMap('apple',mvList[${k}])">Apple</button>
       <button style="background:#ea4335" onclick="goMap('google',mvList[${k}])">Google</button>
@@ -2590,7 +2637,7 @@ function popupHTML(k){
       <button style="background:#00796b;grid-column:1/-1" onclick="goMap('copy',mvList[${k}])">ゼンリン住宅地図コピー</button>
     </div>
     <button type="button" class="mv-fix" onclick="mvFixStart(${k})">📍 ピンの位置を直す</button>
-    ${p.geo&&p.geo.manual?`<button type="button" class="mv-fix back" onclick="mvFixReset(${k})">住所の位置にもどす（いまは手で直した位置）</button>`:''}
+    ${p.geo&&p.geo.manual&&(p.addr||!p.geo.pt)?`<button type="button" class="mv-fix back" onclick="mvFixReset(${k})">住所の位置にもどす（いまは手で直した位置）</button>`:''}
     </div>`;
 }
 async function openFolderMap(fi){
@@ -2611,6 +2658,7 @@ async function openFolderMap(fi){
     const tabs=document.querySelector('.mv-tabs');
     L.DomEvent.disableClickPropagation(tabs);L.DomEvent.disableScrollPropagation(tabs);
     setBase(mvBaseKey);
+    mvHoldInit();
   }
   if(mvLayer)mvLayer.remove();
   mvLayer=L.layerGroup().addTo(mvMap);
@@ -2641,9 +2689,9 @@ function drawPins(){
   mvLayer.clearLayers();mvMarks=[];
   const pts=[],miss=[];
   mvList.forEach((p,k)=>{
-    const g=p.geo&&p.geo.q===cleanAddr(p.addr||p.name)?p.geo:null;
+    const g=geoOf(p);
     if(!g){miss.push(p.name);mvMarks.push(null);return;}
-    const m=L.marker([g.lat,g.lon],{icon:L.divIcon({className:'',html:`<div class="mv-pin${timeCls(p.time)}${p.done?' done':''}">${k+1}</div>`,iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-15]})})
+    const m=L.marker([g.lat,g.lon],{icon:L.divIcon({className:'',html:`<div class="mv-pin${timeCls(p.time)}${pinCls(p)}${p.done?' done':''}">${k+1}</div>`,iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-15]})})
       .bindPopup(popupHTML(k),{autoPanPaddingTopLeft:[10,60]})
       // ピンの上に、いつも名前だけの吹き出しを出す
       .bindTooltip((isPreset(p.time)?`<span class="mv-when ${timeOf(p.time)[2]}">${timeText(p.time)}</span>`:'')+'<span class="mv-nm">'+(p.done?'<i class="mv-x">✕</i>':'')+esc(p.name||'')+(townOf(p.addr)?'<small>'+esc(townOf(p.addr))+'</small>':'')+'</span>',{permanent:true,interactive:true,direction:'top',offset:[0,-14],className:'mv-name'+(p.done?' done':'')})
@@ -2651,8 +2699,64 @@ function drawPins(){
     mvMarks.push(m);
     pts.push([g.lat,g.lon]);
   });
-  document.getElementById('mvSub').textContent=pts.length+'か所'+(miss.length?'（見つからない：'+miss.join('、')+'）':'　ピンを押すと番号を変えたり地図アプリで開けます');
+  document.getElementById('mvSub').textContent=pts.length+'か所'+(miss.length?'（見つからない：'+miss.join('、')+'）':'　ピンを押すと色や番号を変えられます。地図を長押しするとピンを立てられます');
   return pts;
+}
+/* ── 地図を長押しして、そこにピンを立てる（名前だけ入れて、開いているフォルダに足す） ── */
+let pinTmp=null;   // 名前を入れるまでの仮のピン
+function mvHoldInit(){
+  const el=mvMap.getContainer();
+  let t=null,x=0,y=0,id=null,ready=false;
+  const stop=()=>{clearTimeout(t);t=null;};
+  mvMap.on('contextmenu',()=>{});   // 長押しで端末のメニューが出ないようにする
+  el.addEventListener('pointerdown',e=>{
+    stop();ready=false;
+    // 2本目の指（拡大）・右クリック・ピンやボタンの上では何もしない
+    if(!e.isPrimary||e.button!==0||!mvLayer||mvFi<0)return;
+    if(e.target.closest('.leaflet-marker-icon,.leaflet-tooltip,.leaflet-popup,.leaflet-control,.mv-tabs,.mv-loc'))return;
+    id=e.pointerId;x=e.clientX;y=e.clientY;
+    t=setTimeout(()=>{
+      t=null;ready=true;
+      const r=el.getBoundingClientRect();
+      if(pinTmp)pinTmp.remove();
+      mvMap.closePopup();
+      pinTmp=L.marker(mvMap.containerPointToLatLng([x-r.left,y-r.top]),{icon:L.divIcon({className:'',html:'<div class="mv-pin">＋</div>',iconSize:[30,30],iconAnchor:[15,15]}),interactive:false}).addTo(mvMap);
+      sSelect();if(navigator.vibrate)navigator.vibrate(30);
+    },600);
+  },true);
+  // 指を動かしたら（地図を動かすとき）長押しにしない
+  document.addEventListener('pointermove',e=>{if(t&&e.pointerId===id&&Math.hypot(e.clientX-x,e.clientY-y)>10)stop();},true);
+  // 指をはなしたら、名前を入れる画面を出す
+  document.addEventListener('pointerup',e=>{stop();if(ready&&e.pointerId===id){ready=false;openPin();}},true);
+  document.addEventListener('pointercancel',e=>{stop();if(ready&&e.pointerId===id){ready=false;openPin();}},true);
+}
+function openPin(){
+  if(!pinTmp)return;
+  const n=document.getElementById('pinName');
+  n.value='';
+  document.getElementById('pinForm').classList.add('show');
+  n.focus();
+}
+function closePin(){
+  document.getElementById('pinForm').classList.remove('show');
+  document.getElementById('pinName').blur();
+  if(pinTmp){pinTmp.remove();pinTmp=null;}
+  sClose();
+}
+document.getElementById('pinName').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)savePin();});
+function savePin(){
+  const f=folders[mvFi];
+  if(!pinTmp||!f){closePin();return;}
+  const name=document.getElementById('pinName').value.trim();
+  if(!name){sErr();toast('名前を入れてください');return;}
+  const ll=pinTmp.getLatLng();
+  // 住所は空のまま。位置は長押しした所（pt）を覚える
+  places.push({name,addr:'',note:'',folder:f.id,geo:{q:cleanAddr(name),lat:ll.lat,lon:ll.lng,manual:true,pt:true}});
+  closePin();
+  save();render();
+  mvList=folderPlaces(mvFi);
+  drawPins();
+  sAdd();toast('📍 '+name+' を '+f.name+' に入れました');
 }
 // 地図で「集荷おわり」にする：一覧のチェック（p.done）と同じ。名前の前に赤い ✕ が付き、ピンが灰色になる
 function mvDone(k){
@@ -2674,7 +2778,7 @@ function mvFixStart(k){
   sSelect();
   m.once('dragend',()=>{
     const ll=m.getLatLng();
-    p.geo={q:cleanAddr(p.addr||p.name),lat:ll.lat,lon:ll.lng,manual:true};
+    p.geo={q:cleanAddr(p.addr||p.name),lat:ll.lat,lon:ll.lng,manual:true,...(p.geo&&p.geo.pt?{pt:true}:{})};
     kuSync(p);
     m.dragging.disable();
     if(el)el.classList.remove('mv-moving');
@@ -2757,6 +2861,7 @@ function stopLoc(){
 }
 function closeFolderMap(){
   mvToken++;
+  if(pinTmp){pinTmp.remove();pinTmp=null;}
   stopLoc();
   document.getElementById('mapView').classList.remove('show');
   sClose();
@@ -2814,6 +2919,7 @@ swipeToClose('#formCard .add-sheet',()=>toggleForm(),true);
 swipeToClose('#folderForm .add-sheet',closeFolderForm,true);
 swipeToClose('#bulkForm .add-sheet',closeBulk,true);
 swipeToClose('#renameForm .add-sheet',closeRename,true);
+swipeToClose('#pinForm .add-sheet',closePin,true);
 swipeToClose('#zuiForm .add-sheet',closeZui,true);
 swipeToClose('#haiForm .add-sheet',closeHai,true);
 // キーボードが出ているときの見えている画面の高さ（入力欄の部分の高さに使う）
@@ -2961,7 +3067,9 @@ function zipReset(){document.getElementById('fZip').value='';zipMsg('');zipAuto=
 function addPlace(){
   const addr=document.getElementById('fAddr').value.trim();
   const name=document.getElementById('fName').value.trim()||addr;
-  if(!addr){sErr();toast('住所を入力してください');return;}
+  // 地図の長押しで立てたピンは、住所が空のままでも保存できる
+  const ptEdit=editIdx>=0&&places[editIdx].geo&&places[editIdx].geo.pt;
+  if(!addr&&!(ptEdit&&name)){sErr();toast('住所を入力してください');return;}
   const fid=document.getElementById('fFolder').value;
   openFolders=[fid||(editIdx>=0&&places[editIdx].hai?HAI:editIdx>=0&&isReg(places[editIdx])?REG:LOOSE)];saveOpen();
   if(editIdx>=0){
