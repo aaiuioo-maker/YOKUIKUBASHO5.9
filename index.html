@@ -2570,17 +2570,31 @@ function moveFolder(fid){
   toast(f?'📁 '+f.name+' に入れました':'フォルダから出しました');
 }
 function goMap(type,p){
-  // 長押しで立てたピンで住所がまだ無いときは、名前ではなく位置（緯度,経度）で開く
-  const pt=!p.addr&&p.geo&&p.geo.pt?p.geo:null;
-  const q=encodeURIComponent(pt?pt.lat+','+pt.lon:p.addr||p.name);
+  // 住所が入っていれば住所で開く（ピンを動かしていても）。住所が無いピンは、ピンの位置（緯度,経度）で開く
+  const g=geoOf(p),at=!p.addr&&g&&g.manual?(+g.lat).toFixed(6)+','+(+g.lon).toFixed(6):'';
+  const q=encodeURIComponent(at||p.addr||p.name);
   if(type==='copy'){
-    if(pt){sErr();toast('この場所には、まだ住所が入っていません');return;}
+    if(!p.addr&&p.geo&&p.geo.pt){sErr();toast('この場所には、まだ住所が入っていません');return;}
     // ゼンリン住宅地図の検索に貼り付けるため。コピーするだけで、ページは開かない
     copyText(p.addr||p.name);
     sAdd();toast('住所をコピーしました');
     return;
   }
   sOpen();
+  if(at&&type==='apple'){
+    // Apple：ll が位置、q はピンに出す名前
+    const u='?ll='+at+'&q='+encodeURIComponent(p.name);
+    tryApp('maps://'+u,'https://maps.apple.com/'+u);
+    return;
+  }
+  if(at&&type==='yahoo'){
+    // Yahoo!：検索に緯度経度を入れても見つからないので、位置にピンを立てる公式のリンクで開く。
+    //   iPhone に Yahoo!マップが入っていれば、このリンクからアプリが開く
+    const [la,lo]=at.split(',');
+    const u='https://map.yahoo.co.jp/place?lat='+la+'&lon='+lo+'&zoom=18';
+    if(!window.open(u,'_blank'))window.location.href=u;
+    return;
+  }
   // まずアプリで開き、アプリが無くて画面に残っていたらWeb版を開く
   if(type==='apple')tryApp('maps://?q='+q,'https://maps.apple.com/?q='+q);
   // Google：経路は出さず、場所を検索してピンを立てるだけ
