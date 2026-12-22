@@ -346,6 +346,10 @@ body{position:fixed;inset:0;width:100%}
 .leaflet-tooltip.mv-name{cursor:pointer}
 .leaflet-tooltip.mv-name small{display:block;font-size:10px;font-weight:600;color:#555;line-height:1.2;text-align:center;overflow:hidden;text-overflow:ellipsis}
 .leaflet-tooltip-top.mv-name:before{border-top-color:var(--app-blue)}
+/* ピンの色を選んだら、名前の吹き出しの枠と下の三角も同じ色にする */
+.leaflet-tooltip.mv-name.cr{border-color:#e02020}.leaflet-tooltip-top.mv-name.cr:before{border-top-color:#e02020}
+.leaflet-tooltip.mv-name.cg{border-color:#1e9e45}.leaflet-tooltip-top.mv-name.cg:before{border-top-color:#1e9e45}
+.leaflet-tooltip.mv-name.cy{border-color:#f2c200}.leaflet-tooltip-top.mv-name.cy:before{border-top-color:#f2c200}
 /* ピンの吹き出しの「番号を変える」 */
 .mv-num{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-size:12px;color:#444}
 .mv-num select{font-size:15px;font-family:inherit;padding:4px 6px;border:1.5px solid #c4c4cc;border-radius:8px;background:#fff}
@@ -2694,7 +2698,7 @@ function drawPins(){
     const m=L.marker([g.lat,g.lon],{icon:L.divIcon({className:'',html:`<div class="mv-pin${timeCls(p.time)}${pinCls(p)}${p.done?' done':''}">${k+1}</div>`,iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-15]})})
       .bindPopup(popupHTML(k),{autoPanPaddingTopLeft:[10,60]})
       // ピンの上に、いつも名前だけの吹き出しを出す
-      .bindTooltip((isPreset(p.time)?`<span class="mv-when ${timeOf(p.time)[2]}">${timeText(p.time)}</span>`:'')+'<span class="mv-nm">'+(p.done?'<i class="mv-x">✕</i>':'')+esc(p.name||'')+(townOf(p.addr)?'<small>'+esc(townOf(p.addr))+'</small>':'')+'</span>',{permanent:true,interactive:true,direction:'top',offset:[0,-14],className:'mv-name'+(p.done?' done':'')})
+      .bindTooltip((isPreset(p.time)?`<span class="mv-when ${timeOf(p.time)[2]}">${timeText(p.time)}</span>`:'')+'<span class="mv-nm">'+(p.done?'<i class="mv-x">✕</i>':'')+esc(p.name||'')+(townOf(p.addr)?'<small>'+esc(townOf(p.addr))+'</small>':'')+'</span>',{permanent:true,interactive:true,direction:'top',offset:[0,-14],className:'mv-name'+(p.done?' done':pinCls(p))})
       .addTo(mvLayer);
     mvMarks.push(m);
     pts.push([g.lat,g.lon]);
