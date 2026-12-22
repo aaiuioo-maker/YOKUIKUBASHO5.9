@@ -1620,9 +1620,9 @@ function render(){
   const put=(id,h)=>{document.getElementById(id).innerHTML=h?'<div class="fd-list">'+h+'</div>':'';};
   put('topSec',secCard(LOOSE,-1,'📍','フォルダに入っていない場所',top));
   put('regSec',secCard(REG,-2,'📌','登録場所フォルダ',reg));
+  // 「指定場所配達一覧から読み込む」（haiLoad）と「ぜんぶ指定場所に」（haiYama(2)）のボタンは、いらないので出さない（働きは残してある）
   put('haiSec',secCard(HAI,-3,'📦','配達場所フォルダ',all.filter(([p])=>secOf(p)===HAI),
-    '<button class="fd-clr hai-load ripple-host" onclick="haiLoad()">📥 指定場所配達一覧から読み込む</button>'+
-    '<div class="hai-all">'+[1,2].map(n=>{const c=haiNot(n).length;return c?`<button class="fd-clr hai-load ripple-host" onclick="haiYama(${n})">${n===1?'⛰':'📍'} ぜんぶ<br>「${YAMA[n]}」に（${c}件）</button>`:'';}).join('')+'</div>'));
+    (n=>n?`<div class="hai-all"><button class="fd-clr hai-load ripple-host" onclick="haiYama(1)">⛰ ぜんぶ「${YAMA[1]}」に（${n}件）</button></div>`:'')(haiNot(1).length)));
   const yn=zuiMasters(1,'yama').length;
   document.getElementById('yamaMapSec').innerHTML=yn?`<button class="add-btn yama-map ripple-host" onclick="openYamaMap()">⛰ 山全体の地図を見る（${yn}件）</button>`:'';
   // フォルダ：タップで開いて中身を見る
