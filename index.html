@@ -374,13 +374,14 @@ body{position:fixed;inset:0;width:100%}
 .mv-me{width:18px;height:18px;border-radius:50%;background:#ff2d2d;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.15),0 1px 4px rgba(0,0,0,.4)}
 .mv-pop{font-family:-apple-system,'Helvetica Neue',sans-serif;min-width:180px}
 .mv-pop b{font-size:14px}
-.mv-pop .addr{font-size:12px;color:#666;margin:2px 0 8px}
+.mv-pop .addr{font-size:16px;font-weight:600;line-height:1.4;color:#333;margin:3px 0 8px}
 .mv-fix{display:block;width:100%;margin-top:6px;border:1.5px solid #c4c4cc;background:#fff;border-radius:8px;padding:7px 4px;font-size:12.5px;font-weight:700;color:#333;font-family:inherit;cursor:pointer}
 .mv-fix.back{border-color:transparent;background:#f0f0f0;color:#666;font-weight:600;font-size:11.5px}
 .mv-done{display:block;width:100%;margin:6px 0 8px;padding:11px 8px;border:2px solid #d93025;border-radius:10px;background:#fff;color:#d93025;font-size:15px;font-weight:800;font-family:inherit;cursor:pointer}
 .mv-done.on{background:#d93025;color:#fff}
 .mv-pin.done{background:#9a9aa2!important;color:#fff!important;opacity:.85}
-.leaflet-tooltip.mv-name.done{border-color:#d93025;color:#888;background:#f3f3f5}
+.leaflet-tooltip.mv-name.done{border-color:#9a9aa2;color:#888;background:#f3f3f5}
+.leaflet-tooltip-top.mv-name.done:before{border-top-color:#9a9aa2}
 .leaflet-tooltip.mv-name.done small{color:#999}
 .mv-x{font-style:normal;color:#d93025;font-weight:900;font-size:15px;margin-right:3px}
 .mv-moving .mv-pin{animation:mvMove .8s ease-in-out infinite;box-shadow:0 0 0 4px rgba(232,121,12,.55),0 2px 6px rgba(0,0,0,.35)}
@@ -2707,10 +2708,12 @@ function mvSetPin(k,c){
   const n=PINS.find(x=>x[0]===c);
   sAdd();toast(p.name+' のピンを'+(n?n[1]+'に':'元の色に')+'しました');
 }
+// 見せるための住所：郵便番号と都道府県を外して、市（宇治市など）から始める。覚えている住所は変えない
+function shortAddr(a){return cleanAddr(a||'').replace(/^(東京都|北海道|京都府|大阪府|[^\s市区町村]{2,3}県)[\s　]*/,'');}
 function popupHTML(k){
   const p=mvList[k];
   const opts=mvList.map((_,j)=>`<option value="${j}"${j===k?' selected':''}>${j+1}</option>`).join('');
-  return `<div class="mv-pop"><b>${k+1}. ${esc(p.name)}</b><div class="addr">${timeBadge(p.time)}${esc(p.addr||'')}${p.sp?`<div class="pi-sp">📦 ${esc(p.sp)}</div>`:''}</div>
+  return `<div class="mv-pop"><b>${k+1}. ${esc(p.name)}</b><div class="addr">${timeBadge(p.time)}${esc(shortAddr(p.addr))}${p.sp?`<div class="pi-sp">📦 ${esc(p.sp)}</div>`:''}</div>
     <button type="button" class="mv-done${p.done?' on':''}" onclick="mvDone(${k})">${p.done?'✕ 集荷おわり（押すと外す）':'☐ 集荷おわりにする'}</button>
     <label class="mv-num">番号を変える <select onchange="mvRenum(${k},+this.value)">${opts}</select> 番</label>
     <div class="mv-tm"><span>時間指定</span>
