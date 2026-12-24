@@ -1810,8 +1810,8 @@ function regToFolder(m,k,id){
   const q=regCopy(m);
   REGS.forEach(r=>delete q[r]);
   q.folder=id;q[k+'From']=+m[k];
-  // 時間は入れない（もとの場所の時間はそのまま残す。tOff：時間を外した写しのしるし）
-  if(q.time){delete q.time;q.tOff=1;}
+  // 時間は、時間指定で決めて覚えた時間（tKeep）だけ入れる。前からある時間は入れない（もとの場所にはそのまま残す）
+  if(!q.tKeep)delete q.time;
   return q;
 }
 function addFolder(){
@@ -1849,9 +1849,8 @@ function kuSync(p,key){
   const ms=places.filter(x=>x!==p&&nk(x.addr)===k&&(p.kuFrom?+x.ku===+p.kuFrom:p.zuiFrom?+x.zui===+p.zuiFrom:+x.yama===+p.yamaFrom));
   const m=ms.find(x=>x.name===p.name)||(ms.length===1?ms[0]:null);   // 同じ住所に何件もあるときは、名前が同じものだけ
   if(!m)return;
-  ['name','addr','time','note','icon','geo','sp'].forEach(f=>{
-    // 時間を外して入れた写しは、時間が空でも、もとの場所の時間を消さない
-    if(f==='time'&&p.tOff){if(!p.time)return;delete p.tOff;}
+  // 時間はここでは写さない（名前やピンの位置を直しただけで、覚えた時間が消えないように）。時間は timeSync で覚える
+  ['name','addr','note','icon','geo','sp'].forEach(f=>{
     if(p[f]===undefined||p[f]===''){delete m[f];}else m[f]=JSON.parse(JSON.stringify(p[f]));
   });
 }
@@ -1875,6 +1874,15 @@ function regOf(p){
   if(same)return same;
   const c=places.filter(x=>x!==p&&isReg(x)&&!folderOf(x)&&nkAddr(x.addr)===nkAddr(p.addr)&&fromReg(p,x));
   return c.length===1?c[0]:null;
+}
+// 時間指定を変えたとき：定時・随時・山に登録してある場所なら、もとの場所にもその時間を覚える（外したら忘れる）。
+//   tKeep：覚えた時間のしるし。次にフォルダへ入れるとき、この時間も付いてくる。登録してある場所なら true
+function timeSync(p,m){
+  if(m===undefined)m=regOf(p);
+  (m&&m!==p?[p,m]:[p]).forEach(x=>{
+    if(p.time){x.time=p.time;x.tKeep=1;}else{delete x.time;delete x.tKeep;}
+  });
+  return !!m;
 }
 // 登録場所フォルダに入れる「もとの場所」を、p の写しから作る
 function regCopy(p){
@@ -1918,7 +1926,7 @@ function yamaFix(){
     const h=a&&places.find(x=>x!==m&&x.hai&&!folderOf(x)&&nkAddr(x.addr)===a&&(x.name===m.name||regOf(x)===m));
     if(!h){m.hai=1;m.hy=1;return;}
     // 直したことは、いつも登録のほう（m）に覚えてあるので、それを使う
-    ['name','time','note','icon','geo','sp',...REGS].forEach(f=>{if(m[f])h[f]=m[f];});
+    ['name','time','tKeep','note','icon','geo','sp',...REGS].forEach(f=>{if(m[f])h[f]=m[f];});
     REGS.forEach(k=>delete h[k+'From']);
     const i=places.indexOf(m);places.splice(i,1);
     const j=places.indexOf(h),fix=x=>x===i?j:x>i?x-1:x;
@@ -1940,6 +1948,7 @@ function setReg(k,n,label){
   let m=regOf(p);
   const isNew=!m;
   if(!m){if(folderOf(p)||p.hai){m=regCopy(p);places.push(m);}else m=p;}
+  if(isNew&&m.time)m.tKeep=1;   // 時間を決めてある場所を登録したら、その時間も覚える
   if(+m[k]===n)delete m[k];else m[k]=n;
   const on=!!m[k],left=isReg(m);
   if(m!==p){
@@ -2983,12 +2992,12 @@ async function mvFixReset(k){
 // 地図の吹き出しで時間指定を変える（なし・18-20・19-21）。ピンの色と一覧もすぐ変わる
 function mvSetTime(k,t){
   const p=mvList[k];if(!p)return;
-  if(!t){if(isPreset(p.time))delete p.time;}else p.time=t;
-  kuSync(p);
+  if(!t){if(isPreset(p.time))delete p.time;else t=null;}else p.time=t;
+  const kept=t!==null&&timeSync(p);   // null：もともと「なし」で、何も変わらない
   save();render();
   mvMap.closePopup();drawPins();
   if(mvMarks[k])mvMarks[k].openPopup();
-  sAdd();toast(t?p.name+' を '+timeText(t)+' にしました':p.name+' の時間指定を外しました');
+  sAdd();toast(t?p.name+' を '+timeText(t)+' にしました'+(kept?'（次からも、この時間で入ります）':''):p.name+' の時間指定を外しました');
 }
 // 地図で番号を変える：k 番目の場所を to 番目に動かす。一覧の順番も同じに入れかわる
 function mvRenum(k,to){
@@ -3183,13 +3192,13 @@ function showDetTime(){
 function typeDetTime(v){
   const p=places[detIdx];if(!p)return;v=v.trim();
   if(v)p.time=v;else delete p.time;
-  kuSync(p);
+  timeSync(p);
   save();render();showDetTime();toast(v?v+' にしました':'時間の指定を外しました');
 }
 function setDetTime(t){
   const p=places[detIdx];if(!p)return;
   if(p.time===t)delete p.time;else p.time=t;
-  kuSync(p);
+  timeSync(p);
   save();render();showDetTime();
   if(p.time){sAdd();toast(timeText(t)+' にしました');}
   else{sCursor();toast('時間の指定を外しました');}
@@ -3260,12 +3269,13 @@ function addPlace(){
   if(editIdx>=0){
     // 編集：名前・住所・入れ先・アイコンを書き換える（住所が変われば地図の位置は探し直す）
     const p=places[editIdx];
-    const oldAddr=p.addr;
+    const oldAddr=p.addr,oldTime=p.time||'',m=regOf(p);
     p.name=name;p.addr=addr;
     if(formTime)p.time=formTime;else delete p.time;
     if(fid)p.folder=fid;else delete p.folder;
     if(formIcon)p.icon=formIcon;else delete p.icon;
     kuSync(p,oldAddr);
+    if(formTime!==oldTime)timeSync(p,m);
     sel=editIdx;save();render();
     toggleForm();sAdd();toast(name+' を保存しました');
     return;
