@@ -519,6 +519,16 @@ body{position:fixed;inset:0;width:100%}
 .ar4{--kc:#1e5bd8;--kb:#e6eefc}.ar5{--kc:#1e8e3e;--kb:#e3f5e8}.ar6{--kc:#d93025;--kb:#fde9e7}
 .ar7{--kc:#d6408a;--kb:#fde7f1}.ar8{--kc:#d96a00;--kb:#fff0de}.ar9{--kc:#55606e;--kb:#eceef1}
 .zui-ar{background:var(--kc);color:#fff;font-size:13px;font-weight:700;padding:6px 14px}
+/* 地区の中の小さい地名（養老・谷山など）の見出し */
+.zui-sub{display:flex;align-items:center;gap:6px;background:#fff;color:var(--kc);border-left:6px solid var(--kc);border-bottom:1.5px solid var(--kc);font-size:14px;font-weight:700;padding:5px 8px 5px 12px;min-height:32px}
+.zui-sub span,.zui-ar.mv span{flex:1;min-width:0}
+.zui-ar.mv{display:flex;align-items:center;gap:6px;padding:4px 8px 4px 14px}
+.ym-mv{border:1.5px solid currentColor;background:transparent;color:inherit;border-radius:8px;width:38px;height:32px;font-size:13px;font-family:inherit;cursor:pointer;flex-shrink:0;padding:0}
+.ym-mv:disabled{opacity:.25}
+.ym-bar{display:flex;gap:6px;padding:4px 14px 8px}
+.ym-bar button{flex:1;border:1.5px solid #a9794a;background:#fff;color:#7a4a21;border-radius:10px;padding:8px 4px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer}
+.ym-bar button.on{background:#7a4a21;color:#fff}
+.ym-note{font-size:12px;color:var(--app-sub);padding:0 14px 8px;line-height:1.5}
 .zui-row[class*=" ar"]{--kt:#fff;background:var(--kb)}
 /* 一覧の名前を押すと、名前を変えられる（✏️ が目じるし） */
 .pi-nm{cursor:pointer;padding:4px 0}
@@ -1806,10 +1816,7 @@ function ffDraw(){
   [1,2].forEach(n=>{
     const ms=zuiMasters(n,'yama');if(!ms.length)return;
     h+=`<div class="zui-ku ${regCol('yama',n)}">${YAMA[n]}</div>`;
-    [...YAMA_AREAS,'その他'].forEach((ar,k)=>{
-      const xs=ms.filter(m=>yamaArea(m.addr)===ar);
-      if(xs.length)h+=`<div class="zui-ar ar${k+1}">${ar}（${xs.length}件）</div>`+xs.map(m=>row(m,'yama','ar'+(k+1))).join('');
-    });
+    h+=yamaHTML(ms,(m,col)=>row(m,'yama',col),!h.includes('ym-bar'));
   });
   document.getElementById('ffList').innerHTML=h;
   ffCnt();
@@ -1846,7 +1853,9 @@ function addFolder(){
   folders.push({id,name});openFolders=[id];sel=-1;
   // 一覧で押した登録場所を、写しにして入れる（「⛰ 山」などから入れるのと同じ形）
   let n=0;
-  [...ffSel.keys()].sort((a,b)=>a-b).forEach(i=>{
+  // 山の場所は、一覧に見えている順（北から順など）で後ろに入れる
+  const fk=[...ffSel.keys()].sort((a,b)=>a-b),isY=i=>ffSel.get(i)==='yama';
+  [...fk.filter(i=>!isY(i)),...yamaSortIdx(fk.filter(isY))].forEach(i=>{
     const m=places[i];if(!m)return;
     places.push(regToFolder(m,ffSel.get(i),id));n++;
   });
@@ -2024,8 +2033,127 @@ function inFolder(m,fid){
 // 山の地区（この順番に並べる）。住所の市や区のあとの、はじめの字で見分ける
 const YAMA_AREAS=['炭山','二尾','池尾','西笠取','東笠取','醍醐','日野','菟道'];
 function yamaArea(addr){
-  const a=nkAddr(addr).replace(/^京都府/,'').replace(/^京都市伏見区|^伏見区|^宇治市/,'');
+  const a=nkAddr(cleanAddr(addr||'')).replace(/^京都府/,'').replace(/^京都市伏見区|^伏見区|^宇治市/,'');
   return YAMA_AREAS.find(x=>a.startsWith(x))||'その他';
+}
+/* ── 山の一覧の階層：地区（炭山など）→ 小さい地名（養老・谷山など）→ 場所 ──
+   「北から順」のときは、位置が分かるものを北から並べる。住所の位置さがしでは、小さい地名が
+   どれも「炭山」の1点になることが多いので、分からないものは後ろに置き、▲▼で決めた順番を覚える */
+const YAMA_KOAZA={
+  炭山:'乾谷 岩井谷 久田 吹越 西ノ谷 大西 滝ノ元 谷山 直谷 底広 土井谷 堂ノ元 別所 養老',
+  二尾:'尼ケ谷 宇川 金剛谷 勢ノ谷 生津 西川 西縄手 膳前谷 滝ケ谷 長瀬 椿灰谷 天狗岩 東縄手 尾丈地 鉤瓶谷 蛸ケ谷 蜷子谷',
+  池尾:'北組 寒谷 西浦 西組 仙郷山 多田 東組 南組',
+  西笠取:'相月川西 引坂 屋シ谷 下荘川西 下荘川東 黒出 黒出原 森 仁南郷 石原 赤坂 相月川東 大徳 中荘 中島 辻出川西 辻出川東 白土',
+  東笠取:'稲出 奥出 久世谷 四ノ谷 蛇ノ畑 水釜 大平 谷ノ奥 中山 中島 中畑 梅谷 平出 別所出 墓ノ尾'};
+// 地区の真ん中の緯度・経度（住所の位置さがしが返す点）。小さい地名の位置が分かるのは YAMA_SUBLAT のものだけ
+const YAMA_PT={炭山:[34.92312,135.83839],二尾:[34.91374,135.86341],池尾:[34.89903,135.85235],西笠取:[34.93858,135.85196],東笠取:[34.93699,135.86688]};
+const YAMA_LAT={醍醐:34.952,日野:34.935,菟道:34.9};
+const YAMA_SUBLAT={'西笠取/黒出':34.94087,'西笠取/辻出川東':34.93179,'西笠取/下荘川西':34.92429,'東笠取/久世谷':34.94521,'東笠取/平出':34.93993,
+  '東笠取/谷ノ奥':34.93724,'東笠取/稲出':34.93715,'東笠取/別所出':34.93459,'東笠取/中畑':34.93182,'東笠取/水釜':34.92962};
+const NO_SUB='地名なし';
+let yamaNorth=true,yamaOrd={};   // yamaOrd：▲▼で決めた順番（''＝地区、'炭山' など＝その中の小さい地名）
+try{yamaNorth=localStorage.getItem('map_yama_sort')!=='0';yamaOrd=JSON.parse(localStorage.getItem('map_yama_order')||'{}')||{};}catch(_){}
+const subKey=t=>t.replace(/[ヶヵが]/g,'ケ').replace(/[の之]/g,'ノ');
+// 住所から小さい地名を取り出す（例：宇治市炭山養老12-3 → 養老）
+function yamaSub(addr){
+  const ar=yamaArea(addr);
+  if(ar==='その他')return townOf(addr)||NO_SUB;
+  const a=cleanAddr(addr||'');
+  const t=a.slice(a.indexOf(ar)+ar.length).replace(/^[\s　]*(大字|小字|字)?[\s　]*/,'');
+  // 決まった地名があれば、いちばん長く合うもの
+  const hit=(YAMA_KOAZA[ar]||'').split(' ').filter(x=>x&&subKey(t).startsWith(subKey(x))).sort((x,y)=>y.length-x.length)[0];
+  return hit||t.replace(/[0-9０-９\s　].*$/,'').replace(/[一二三四五六七八九十]+(丁目|番).*$/,'')||NO_SUB;
+}
+// 場所の緯度。地区の真ん中の点しか分かっていないときは null
+function yamaLat(p){
+  const g=geoOf(p);if(!g)return null;
+  const c=YAMA_PT[yamaArea(p.addr)];
+  return !g.manual&&c&&Math.abs(g.lat-c[0])<2e-4&&Math.abs(g.lon-c[1])<2e-4?null:+g.lat;
+}
+// 小さい地名の緯度：入っている場所のまんなか（手で直したピンがあればそれだけ）→ 表 → 分からない（null）
+function subLat(ar,sub,ps){
+  const mid=v=>v.sort((a,b)=>a-b)[v.length>>1];
+  const man=ps.filter(p=>p.geo&&p.geo.manual).map(yamaLat).filter(v=>v!=null);
+  if(man.length)return mid(man);
+  const all=ps.map(yamaLat).filter(v=>v!=null);
+  return all.length?mid(all):YAMA_SUBLAT[ar+'/'+sub]??null;
+}
+const qa=t=>esc(t).replace(/"/g,'&quot;');
+const northCmp=(a,b)=>a==null||b==null?(a==null)-(b==null):b-a;
+// ▲▼で決めた順番があればそれを先に、まだ決めていない名前は後ろに
+function byOrd(names,key){
+  const o=yamaOrd[key];if(!o)return names;
+  const at=x=>{const i=o.indexOf(x);return i<0?1e6:i;};
+  return names.slice().sort((a,b)=>at(a)-at(b));
+}
+const yamaAll=()=>places.filter(p=>p.yama&&!folderOf(p));
+function yamaAreaOrder(){
+  const base=[...YAMA_AREAS,'その他'];
+  if(!yamaNorth)return base;
+  const lat=x=>YAMA_PT[x]?YAMA_PT[x][0]:YAMA_LAT[x]??null;
+  return byOrd(base.sort((a,b)=>northCmp(lat(a),lat(b))),'');
+}
+// 地区 ar の小さい地名の並び。順番は「山の配達」と「指定場所」で同じにする
+function yamaSubOrder(ar){
+  const g=new Map();
+  yamaAll().forEach(p=>{if(yamaArea(p.addr)!==ar)return;const k=yamaSub(p.addr);if(!g.has(k))g.set(k,[]);g.get(k).push(p);});
+  const names=[...g.keys()];
+  if(!yamaNorth)return names;
+  const lat=new Map(names.map(x=>[x,x===NO_SUB?null:subLat(ar,x,g.get(x))]));
+  names.sort((a,b)=>northCmp(lat.get(a),lat.get(b))||(a===NO_SUB)-(b===NO_SUB));
+  return byOrd(names,ar);
+}
+// 場所の並び [{ar,subs:[{sub,ps}]}]
+function yamaTree(ms){
+  return yamaAreaOrder().map(ar=>{
+    const xs=ms.filter(m=>yamaArea(m.addr)===ar);
+    return {ar,n:xs.length,subs:!xs.length?[]:yamaSubOrder(ar).map(sub=>{
+      const ps=xs.filter(m=>yamaSub(m.addr)===sub);
+      if(yamaNorth)ps.sort((a,b)=>northCmp(yamaLat(a),yamaLat(b)));
+      return {sub,ps};
+    }).filter(x=>x.ps.length)};
+  }).filter(x=>x.n);
+}
+// 山の場所の番号を、一覧に見えている順に並べる（フォルダに入れる順番）
+function yamaSortIdx(ix){
+  const at=new Map();
+  [1,2].forEach(n=>yamaTree(zuiMasters(n,'yama')).forEach(a=>a.subs.forEach(s=>s.ps.forEach(p=>at.set(p,at.size)))));
+  return ix.slice().sort((a,b)=>(at.get(places[a])??1e6)-(at.get(places[b])??1e6)||a-b);
+}
+function yamaHTML(ms,row,bar){
+  const mv=(key,names,i)=>!yamaNorth||names.length<2?'':[-1,1].map(d=>{
+    const to=names[i+d];
+    return `<button type="button" class="ym-mv" aria-label="${qa(names[i])}を${d<0?'上':'下'}へ" data-k="${qa(key)}" data-a="${qa(names[i])}" data-b="${qa(to||'')}" data-d="${d}" ${to?'':'disabled'} onclick="yamaMove(this)">${d<0?'▲':'▼'}</button>`;}).join('');
+  const tree=yamaTree(ms),ars=tree.map(x=>x.ar);
+  return (bar?`<div class="ym-bar"><button type="button" class="${yamaNorth?'on':''}" onclick="yamaSort(true)">🧭 北から順</button><button type="button" class="${yamaNorth?'':'on'}" onclick="yamaSort(false)">今までの順</button>${yamaNorth&&Object.keys(yamaOrd).length?'<button type="button" onclick="yamaOrdClear()">▲▼を取り消す</button>':''}</div>`
+    +(yamaNorth?'<div class="ym-note">位置が分からない地名は後ろに並びます。▲▼で直すと、その順番を覚えます。</div>':''):'')
+   +tree.map((t,i)=>{
+    const c='ar'+(YAMA_AREAS.indexOf(t.ar)+1||9),names=t.subs.map(x=>x.sub);
+    return `<div class="zui-ar mv ${c}"><span>${t.ar}（${t.n}件）</span>${mv('',ars,i)}</div>`
+      +t.subs.map((x,j)=>`<div class="zui-sub ${c}"><span>${esc(x.sub)}（${x.ps.length}件）</span>${mv(t.ar,names,j)}</div>`+x.ps.map(m=>row(m,c)).join('')).join('');
+  }).join('');
+}
+function yamaRedraw(){
+  if(document.getElementById('folderForm').classList.contains('show'))ffDraw();
+  if(document.getElementById('zuiForm').classList.contains('show'))zuiDraw();
+}
+function yamaSort(on){
+  yamaNorth=on;
+  try{localStorage.setItem('map_yama_sort',on?'1':'0')}catch(_){}
+  sCursor();yamaRedraw();
+}
+function yamaMove(b){
+  const {k,a,b:to,d}=b.dataset;
+  const o=(k?yamaSubOrder(k):yamaAreaOrder()).filter(x=>x!==a);
+  o.splice(o.indexOf(to)+(+d>0?1:0),0,a);
+  yamaOrd[k]=o;
+  try{localStorage.setItem('map_yama_order',JSON.stringify(yamaOrd))}catch(_){}
+  sCursor();yamaRedraw();
+}
+function yamaOrdClear(){
+  yamaOrd={};
+  try{localStorage.removeItem('map_yama_order')}catch(_){}
+  sCursor();yamaRedraw();
 }
 function zuiDraw(){
   const f=folders[zuiFi];if(!f)return;
@@ -2041,10 +2169,7 @@ function zuiDraw(){
     const ms=zuiMasters(n,zuiKind);
     if(zuiKind!=='yama'){h+=ms.map(m=>row(m,regCol(zuiKind,n))).join('');return;}
     // 山は地区ごとに分けて、地区の色を付ける
-    [...YAMA_AREAS,'その他'].forEach((ar,k)=>{
-      const xs=ms.filter(m=>yamaArea(m.addr)===ar);
-      if(xs.length)h+=`<div class="zui-ar ar${k+1}">${ar}（${xs.length}件）</div>`+xs.map(m=>row(m,'ar'+(k+1))).join('');
-    });
+    h+=yamaHTML(ms,row,!h.includes('ym-bar'));
   });
   document.getElementById('zuiTitle').textContent=t+'を入れる（'+f.name+'）';
   document.getElementById('zuiList').innerHTML=h||'<div class="bk-msg" style="padding:14px">'+t+'の場所はまだありません。場所の「詳細」で'+t+'の区を付けてください。</div>';
@@ -2057,7 +2182,8 @@ function zuiAdd(){
   const f=folders[zuiFi];if(!f)return;
   if(!zuiSel.size){sErr();toast('入れる場所を押してください');return;}
   let n=0;
-  [...zuiSel].sort((a,b)=>a-b).forEach(i=>{
+  const zk=[...zuiSel].sort((a,b)=>a-b);
+  (zuiKind==='yama'?yamaSortIdx(zk):zk).forEach(i=>{
     const m=places[i];if(!m)return;
     const q=JSON.parse(JSON.stringify(m));
     REGS.forEach(k=>{delete q[k];delete q[k+'From'];});delete q.done;delete q.hai;delete q.sh;q.folder=f.id;
