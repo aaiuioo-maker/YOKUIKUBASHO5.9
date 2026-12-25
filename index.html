@@ -487,6 +487,7 @@ body{position:fixed;inset:0;width:100%}
 .zui-row input:checked::after{content:"✓";color:var(--kt);font-size:17px;font-weight:900;line-height:1}
 .zui-row span{flex:1;min-width:0}
 .zui-row b{display:block;font-size:14px}
+.zui-row b .pi-time{margin:0 0 0 4px;font-size:11.5px}
 .zui-row small{display:block;font-size:11px;color:#777;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .zui-row em{font-style:normal;font-size:11px;color:#999;flex-shrink:0}
 .zui-row.in{opacity:.6}
@@ -1765,11 +1766,14 @@ function openFolderForm(){
 /* フォルダを作るときに、登録場所フォルダの場所（定時・随時・山）をぜんぶ一覧にして、押したものを入れる。
    ffSel：場所の番号 → どの登録から選んだか（ku・zui・yama）。同じ場所がいくつかの登録にあっても1つだけ入れる */
 let ffSel=new Map();
+// 一覧の名前の右に出す時間指定。フォルダを作る画面では、一緒に入る時間（tKeep）だけを出す（regToFolder と同じ決まり）
+const rowTime=t=>t?' '+timeBadge(t):'';
+const regTime=m=>m.tKeep?rowTime(m.time):'';
 function ffDraw(){
   const row=(m,k,col)=>{
     const i=places.indexOf(m);
     return `<label class="zui-row ${col}"><input type="checkbox" data-i="${i}" ${ffSel.has(i)?'checked':''} onchange="ffPick(${i},'${k}',this.checked)">
-      <span><b>${esc(m.name)}</b><small>${esc(m.addr||'')}</small></span></label>`;
+      <span><b>${esc(m.name)}${regTime(m)}</b><small>${esc(m.addr||'')}</small></span></label>`;
   };
   let h='';
   // 並びは 1区の定時 → 1区の随時 → 2区の定時 → 2区の随時 … の順
@@ -2010,7 +2014,7 @@ function zuiDraw(){
     const row=(m,col)=>{
       const i=places.indexOf(m),inn=inFolder(m,f.id);
       return `<label class="zui-row ${col}${inn?' in':''}"><input type="checkbox" ${inn?'checked disabled':(zuiSel.has(i)?'checked':'')} onchange="zuiPick(${i},this.checked)">
-        <span><b>${esc(m.name)}</b><small>${esc(m.addr||'')}</small></span>${inn?'<em>入っています</em>':''}</label>`;
+        <span><b>${esc(m.name)}${rowTime(m.time)}</b><small>${esc(m.addr||'')}</small></span>${inn?'<em>入っています</em>':''}</label>`;
     };
     const ms=zuiMasters(n,zuiKind);
     if(zuiKind!=='yama'){h+=ms.map(m=>row(m,regCol(zuiKind,n))).join('');return;}
