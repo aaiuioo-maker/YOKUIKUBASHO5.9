@@ -185,7 +185,15 @@ body{position:fixed;inset:0;width:100%}
 .tm-line input{flex:1;min-width:0}
 .det-row .tm-line .tm-btn,.det-row .tm-line input{margin:0}
 .fd-clr{border:none;background:#ececf0;color:#555;border-radius:12px;padding:0 12px;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;flex-shrink:0}
-/* しまったフォルダ（一覧に出さないフォルダ） */
+/* 移したフォルダ（f.hidden）：1つの大きなフォルダの中に、移したフォルダが並ぶ */
+.mvd{background:#e6e9f5;border:1.5px solid #8b97c9;border-radius:12px;overflow:hidden;margin:10px 0 12px}
+.mvd .mvd-head{display:flex;align-items:center;gap:11px;padding:10px 12px;cursor:pointer}
+.mvd-head .fd-name{color:#36427a}
+.mvd-head .fd-chev{color:#8b97c9}
+.mvd.open>.mvd-head .fd-chev{transform:rotate(90deg)}
+.mvd-body{padding:0 8px 8px}
+.mvd-body .fd-list{margin-bottom:0}
+/* ゴミ箱の一覧 */
 .hd-toggle{width:100%;border:none;background:transparent;color:var(--app-sub);font-size:13px;font-weight:600;font-family:inherit;padding:8px;cursor:pointer;margin-bottom:6px}
 .hd-list{display:flex;flex-direction:column;gap:1px;background:var(--app-border);border-radius:12px;overflow:hidden;margin-bottom:18px}
 .hd-row{display:flex;align-items:center;gap:10px;background:#f0f0f2;padding:9px 12px}
@@ -388,7 +396,7 @@ body{position:fixed;inset:0;width:100%}
 @keyframes mvMove{50%{transform:scale(1.25)}}
 .mv-pop-btns{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 .mv-pop-btns button{border:none;border-radius:8px;padding:8px 4px;font-size:12px;font-weight:600;color:#fff;font-family:inherit;cursor:pointer}
-.fd-acts2{flex:0 0 100%;display:flex;justify-content:flex-end;gap:8px}   /* 下の段（しまう・ゴミ箱）は右詰め */
+.fd-acts2{flex:0 0 100%;display:flex;justify-content:flex-end;gap:8px}   /* 下の段（フォルダに移す・ゴミ箱）は右詰め */
 .fd-acts .add-btn{flex:1 0 66px;white-space:nowrap;padding-left:4px;padding-right:4px}
 .fd-acts .fd-clr,.fd-acts .fd-del{min-height:42px;padding:0 9px;white-space:nowrap}
 .fd-del{border:none;background:#ffeeee;color:var(--app-red);border-radius:12px;padding:0 14px;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;flex-shrink:0}
@@ -1365,7 +1373,7 @@ function opKey(d){
     '「地図で見る」のピンを押すと、番号を変えられます',
     '備考の「19時〜21時」を押すと、地図のピンが赤になります',
     '詳細画面は、下にスワイプすると閉じます',
-    'いらないフォルダは「しまう」で、一時的に見えなくできます'];
+    '使わないフォルダは「フォルダに移す」で、「移したフォルダ」にまとめられます'];
   document.getElementById('optip').textContent='ひとこと：'+TIPS[Math.floor(Math.random()*TIPS.length)];
   let started=false;
   function close(){
@@ -1433,8 +1441,10 @@ const isFav=f=>/お気に入り|おきにいり|[❤♥♡💙💚💛🧡💜�
 const isReg=p=>!!(p.ku||p.zui||p.yama);
 // 配達場所フォルダ：指定場所配達一覧アプリから読み込んだ場所（p.hai）。指定場所は p.sp に入る
 function secOf(p){return folderOf(p)||(p.hai?HAI:isReg(p)?REG:LOOSE);}
+// 入れる先に選べるフォルダ。移したフォルダも選べる（うしろに並べる）
+const foldersForPick=()=>[...folders.filter(f=>!f.hidden&&!f.trashed),...folders.filter(f=>f.hidden&&!f.trashed)];
 function folderOptions(){
-  return '<option value="">フォルダに入れない</option>'+folders.filter(f=>!f.hidden&&!f.trashed).map(f=>`<option value="${esc(f.id)}">📁 ${esc(f.name)}</option>`).join('');
+  return '<option value="">フォルダに入れない</option>'+foldersForPick().map(f=>`<option value="${esc(f.id)}">📁 ${esc(f.name)}${f.hidden?'（移したフォルダ）':''}</option>`).join('');
 }
 
 function toast(msg){
@@ -1627,13 +1637,12 @@ function render(){
   const yn=zuiMasters(1,'yama').length;
   document.getElementById('yamaMapSec').innerHTML=yn?`<button class="add-btn yama-map ripple-host" onclick="openYamaMap()">⛰ 山全体の地図を見る（${yn}件）</button>`:'';
   // フォルダ：タップで開いて中身を見る
-  // しまったフォルダ（f.hidden）は一覧に出さず、下の「しまったフォルダ」にまとめる
+  // 移したフォルダ（f.hidden）は一覧に出さず、下の「移したフォルダ」の中に並べる
   const shown=folders.map((f,fi)=>[f,fi]).filter(([f])=>!f.hidden&&!f.trashed);
   const hidden=folders.map((f,fi)=>[f,fi]).filter(([f])=>f.hidden&&!f.trashed);
   const trashed=folders.map((f,fi)=>[f,fi]).filter(([f])=>f.trashed);
   renderTrash(trashed,all);
-  renderHidden(hidden,all);
-  document.getElementById('folderList').innerHTML=shown.length?'<div class="fd-list">'+shown.map(([f,fi])=>{
+  const card=([f,fi])=>{
     const items=all.filter(([p])=>p.folder===f.id);
     const open=openFolders.includes(f.id);
     return `<div class="fd${open?' open':''}${isFav(f)?' fav':''}" data-f="${fi}">
@@ -1656,43 +1665,54 @@ function render(){
           <button class="fd-clr ripple-host" onclick="openBulk(folders[${fi}].id)">📷 画像から</button>
           <div class="fd-acts2">
           ${items.some(([p])=>p.done)?`<button class="fd-clr ripple-host" onclick="clearDone(${fi})">✓を外す</button>`:''}
-          <button class="fd-clr ripple-host" onclick="hideFolder(${fi})">しまう</button>
+          <button class="fd-clr ripple-host" onclick="${f.hidden?'showFolder':'hideFolder'}(${fi})">${f.hidden?'元に戻す':'フォルダに移す'}</button>
           <button class="fd-del ripple-host" onclick="trashFolder(${fi})">ゴミ箱</button>
           </div>
         </div>
       </div>
     </div>`;
-  }).join('')+'</div>':(folders.length?'<div class="empty-card">表示しているフォルダはありません<br>下の「しまったフォルダ」から戻せます</div>':'<div class="empty-card">フォルダはまだありません<br>仕事の日に回る場所などをまとめておけます</div>');
+  };
+  renderHidden(hidden,card);
+  document.getElementById('folderList').innerHTML=shown.length?'<div class="fd-list">'+shown.map(card).join('')+'</div>':(folders.length?'<div class="empty-card">ここに出すフォルダはありません<br>'+(hidden.length?'下の「移したフォルダ」を開くと見られます':'下の「ゴミ箱」から戻せます')+'</div>':'<div class="empty-card">フォルダはまだありません<br>仕事の日に回る場所などをまとめておけます</div>');
   const list=fitOpenList();
   if(list&&prevKey!==null&&list.closest('.fd').dataset.f===prevKey)list.scrollTop=prevTop;
   updateMapHint();
 }
 
-/* ── しまったフォルダ（一覧に出さない。中の場所は消えずに残り、あとで戻せる） ── */
+/* ── 移したフォルダ（「移したフォルダ」の中に並ぶ。ふつうのフォルダと同じように開いて中を見られ、あとで元に戻せる） ── */
 let hiddenOpen=false;
 function hideFolder(fi){
   const f=folders[fi];if(!f)return;
   f.hidden=true;
   openFolders=openFolders.filter(x=>x!==f.id);
   saveFolders();saveOpen();render();sClose();
-  toast('📁 '+f.name+' をしまいました。下の「しまったフォルダ」から戻せます');
+  toast('📁 '+f.name+' を「移したフォルダ」に移しました。開けば中を見られます');
 }
 function showFolder(fi){
   const f=folders[fi];if(!f)return;
   delete f.hidden;
-  saveFolders();render();sAdd();toast('📁 '+f.name+' を戻しました');
+  saveFolders();render();sAdd();toast('📁 '+f.name+' を元の場所に戻しました');
 }
-function toggleHidden(){hiddenOpen=!hiddenOpen;render();sCursor();}
-function renderHidden(hidden,all){
+function toggleHidden(){
+  hiddenOpen=!hiddenOpen;
+  // 閉じるときは、中で開いているフォルダも閉じる
+  if(!hiddenOpen){openFolders=openFolders.filter(id=>!folders.some(f=>f.id===id&&f.hidden));saveOpen();}
+  render();sCursor();
+}
+function renderHidden(hidden,card){
   const el=document.getElementById('hiddenSec');
   if(!hidden.length){el.innerHTML='';hiddenOpen=false;return;}
-  el.innerHTML=`<button class="hd-toggle ripple-host" onclick="toggleHidden()">📦 しまったフォルダ（${hidden.length}）${hiddenOpen?'▲':'▼'}</button>`+
-    (hiddenOpen?'<div class="hd-list">'+hidden.map(([f,fi])=>`
-      <div class="hd-row">
-        <div class="hd-ic">${f.icon?iconHTML(f.icon):'📁'}</div>
-        <div class="hd-name">${esc(f.name)}（${all.filter(([p])=>p.folder===f.id).length}件）</div>
-        <button class="hd-back ripple-host" onclick="showFolder(${fi})">戻す</button>
-      </div>`).join('')+'</div>':'');
+  // 中のフォルダが開いているとき（場所を足したあとなど）は、外側も開いておく
+  if(hidden.some(([f])=>openFolders.includes(f.id)))hiddenOpen=true;
+  el.innerHTML=`<div class="mvd${hiddenOpen?' open':''}">
+      <div class="mvd-head ripple-host" onclick="toggleHidden()">
+        <div class="fd-ic">🗂️</div>
+        <div class="fd-name">移したフォルダ</div>
+        <span class="fd-cnt">${hidden.length}個</span>
+        <span class="fd-chev">›</span>
+      </div>
+      ${hiddenOpen?'<div class="mvd-body"><div class="fd-list">'+hidden.map(card).join('')+'</div></div>':''}
+    </div>`;
 }
 
 /* ── ゴミ箱（フォルダを中の場所ごと入れる。「戻す」で元に戻せる。「完全に消す」で本当に消える） ── */
@@ -2202,7 +2222,7 @@ function openBulk(fid){
   document.getElementById('bkText').value='';
   document.getElementById('bkFolder').value=bulkDefaultName();
   const to=document.getElementById('bkTo');
-  to.innerHTML='<option value="">📁 新しいフォルダを作る</option>'+folders.filter(f=>!f.hidden&&!f.trashed).map(f=>`<option value="${esc(f.id)}">📁 ${esc(f.name)} に足す</option>`).join('');
+  to.innerHTML='<option value="">📁 新しいフォルダを作る</option>'+foldersForPick().map(f=>`<option value="${esc(f.id)}">📁 ${esc(f.name)} に足す${f.hidden?'（移したフォルダ）':''}</option>`).join('');
   to.value=fid&&folders.some(f=>f.id===fid)?fid:'';
   bulkToChange();
   bulkMsg('画像の文字を読み取って、下に住所を並べます。iPhone の「テキスト認識」でコピーした文字を、下の欄に貼り付けてもかまいません（こちらのほうが正確です）。','');
@@ -2489,7 +2509,7 @@ function dragEnd(){
     toast(f?'📁 '+f.name+' に入れました':'フォルダから出しました');
   }else if(d.to!==d.i){
     if(d.kind==='folder'){
-      // 表示しているフォルダだけを並べ替えて、元の位置に戻す（しまったフォルダの位置は変えない）
+      // 表示しているフォルダだけを並べ替えて、元の位置に戻す（移したフォルダの位置は変えない）
       const items=d.g.map(k=>folders[k]);
       const [m]=items.splice(d.i,1);
       items.splice(d.to,0,m);
