@@ -1766,9 +1766,11 @@ function openFolderForm(){
 /* フォルダを作るときに、登録場所フォルダの場所（定時・随時・山）をぜんぶ一覧にして、押したものを入れる。
    ffSel：場所の番号 → どの登録から選んだか（ku・zui・yama）。同じ場所がいくつかの登録にあっても1つだけ入れる */
 let ffSel=new Map();
-// 一覧の名前の右に出す時間指定。フォルダを作る画面では、一緒に入る時間（tKeep）だけを出す（regToFolder と同じ決まり）
+// 一覧の名前の右に出す時間指定。フォルダを作る画面では、一緒に入る時間だけを出す（regToFolder と同じ決まり）
+// 定時・随時の場所は、登録してある時間をいつも入れる。山だけの場所は、時間指定で決めて覚えた時間（tKeep）だけ入れる
 const rowTime=t=>t?' '+timeBadge(t):'';
-const regTime=m=>m.tKeep?rowTime(m.time):'';
+const timeGoes=m=>!!(m.tKeep||m.ku||m.zui);
+const regTime=m=>timeGoes(m)?rowTime(m.time):'';
 function ffDraw(){
   const row=(m,k,col)=>{
     const i=places.indexOf(m);
@@ -1814,8 +1816,8 @@ function regToFolder(m,k,id){
   const q=regCopy(m);
   REGS.forEach(r=>delete q[r]);
   q.folder=id;q[k+'From']=+m[k];
-  // 時間は、時間指定で決めて覚えた時間（tKeep）だけ入れる。前からある時間は入れない（もとの場所にはそのまま残す）
-  if(!q.tKeep)delete q.time;
+  // 入れない時間も、もとの場所にはそのまま残す
+  if(!timeGoes(m))delete q.time;
   return q;
 }
 function addFolder(){
