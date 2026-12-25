@@ -324,24 +324,12 @@ body{position:fixed;inset:0;width:100%}
 .fq small{font-size:11px;font-weight:600;color:#666;margin-left:2px}
 .fq.on{background:#222;border-color:#222;color:#fff}
 .fq.on small{color:#ddd}
-/* つぎに行く場所のカード */
+/* フォルダの上の「のこり ○件」 */
 .nx{background:#fff;border:2px solid var(--app-blue);border-radius:12px;padding:10px 12px;margin-bottom:8px}
 .nx-top{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--app-sub)}
 .nx-top b{color:var(--app-text);font-size:14px}
 .nx-bar{flex:1;height:7px;border-radius:4px;background:#e4e6ec;overflow:hidden}
 .nx-bar i{display:block;height:100%;background:#1e9e45}
-.nx-warn{margin-top:7px;background:#ffe9e7;color:#b3170d;border-radius:8px;padding:6px 9px;font-size:12.5px;font-weight:700}
-.nx-name{font-size:18px;font-weight:700;line-height:1.3;margin-top:7px;word-break:break-word}
-.nx-addr{font-size:13px;line-height:1.4;color:#444;margin-top:2px;word-break:break-all}
-.nx-btns{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}
-.nx-btns button,.nx-undo{border:none;border-radius:10px;min-height:46px;font-size:14.5px;font-weight:700;font-family:inherit;cursor:pointer;padding:4px 6px}
-.nx-go{background:#eef4ff;color:var(--app-blue)}
-.nx-ok{background:#1e7e3a;color:#fff}
-.nx-btns .nx-later{min-height:38px;background:#ececf0;color:#444;font-size:13px}
-.nx-undo{min-height:38px;background:#ececf0;color:#444;font-size:13px;width:100%;margin-top:8px}
-.nx.fin{border-color:#1e9e45;text-align:center;font-size:15px;font-weight:700}
-.fd-tools .fd-tool.map{grid-column:auto;padding:15px 4px;font-size:15.5px}
-.fd-tool.ord{background:#fff;color:var(--app-blue);border:1.5px solid var(--app-blue);font-size:14px;font-weight:700}
 
 /* フォルダの場所をまとめて表示する地図 */
 #mapView{position:fixed;inset:0;z-index:350;background:var(--app-bg);display:none;flex-direction:column;font-family:-apple-system,'Helvetica Neue',sans-serif}
@@ -683,8 +671,8 @@ body{position:fixed;inset:0;width:100%}
 .pi-num{width:24px;height:24px;font-size:12px}
 .pi-arr{padding:9px 9px;font-size:12px}
 .nx{border:none;border-radius:16px;box-shadow:0 2px 12px rgba(26,110,216,.22);border-top:5px solid var(--app-blue)}
-.nx.fin{border-top-color:#1e9e45;box-shadow:0 2px 12px rgba(30,158,69,.22)}
 .fd-acts2{gap:6px}.fd-acts2 .fd-clr,.fd-acts2 .fd-del{flex:1 1 auto;font-size:12.5px;padding:0 5px}
+.fd-tool.map{padding:18px 8px;font-size:19px;border-radius:14px}
 #mapHint:not(.on){display:none}   /* 場所を選んだときだけ「選択中」を出す */
 .sec-cap{font-size:12.5px;font-weight:700;color:#5b6475;margin:20px 2px 8px}
 .add-row .add-btn{border:none;border-radius:14px;min-height:50px;font-size:14px;font-weight:700;box-shadow:0 1px 5px rgba(30,50,90,.14)}
@@ -1256,22 +1244,6 @@ body{position:fixed;inset:0;width:100%}
   </div>
 </div>
 
-<!-- 回る順にならべるシート -->
-<div class="overlay" id="ordModal">
-  <div class="sheet">
-    <div class="sh-handle"></div>
-    <div class="sh-title">回る順にならべる</div>
-    <div class="sh-sub" id="ordSub"></div>
-    <div class="sh-btns">
-      <button class="sh-btn blue ripple-host" onclick="ordRun('near')">🧭 今いる所から近い順</button>
-      <button class="sh-btn blue ripple-host" onclick="ordRun('time')">🕘 時間指定の早い順</button>
-      <button class="sh-btn blue ripple-host" onclick="ordRun('reg')">🔢 1区〜7区 → 山の順</button>
-      <button class="sh-btn gray ripple-host" id="ordBack" style="color:var(--app-blue)" onclick="ordUndo()">前の順番にもどす</button>
-      <button class="sh-btn gray ripple-host" onclick="closeOrd()">キャンセル</button>
-    </div>
-  </div>
-</div>
-
 <!-- 削除の確認シート -->
 <div class="overlay" id="confirmModal" style="z-index:380">
   <div class="sheet">
@@ -1761,10 +1733,9 @@ function render(){
         <span class="fd-chev">›</span>
       </div>${dn&&!open?`<div class="fd-prog"><i style="width:${Math.round(dn/items.length*100)}%"></i></div>`:''}
       <div class="fd-body">
-        ${open?nextHTML(f,items):''}
+        ${open?restHTML(f,items):''}
         ${items.length?`<div class="fd-tools">
           <button class="fd-tool map ripple-host" onclick="openFolderMap(${fi})">🗺️ 地図で見る</button>
-          <button class="fd-tool ord ripple-host" onclick="openOrd(${fi})">🧭 回る順にならべる</button>
         </div>`+(open?mapRowHTML():'')+rowsHTML(items):'<div class="empty-card">まだ場所が入っていません</div>'}
         <div class="fd-acts">
           <button class="add-btn ripple-host" onclick="toggleForm(folders[${fi}].id)">＋ 追加</button>
@@ -1883,136 +1854,12 @@ function hinoBack(f){
   save();saveFolders();render();sAdd();toast('⛰ 日野方面の登録を元に戻しました');
 }
 
-/* ── つぎに行く場所のカード（開いているフォルダの上に出す） ──
-   一覧の上から、まだ終わっていない場所を1つ出す。「おわり」を押すと、すぐ次の場所に変わる */
-const MAP_NAME={apple:'Apple',google:'Google',yahoo:'Yahoo!'};
-let mapApp='google',nxLast=null;   // mapApp：最後に使った地図アプリ、nxLast：最後に「おわり」にした場所
-try{const a=localStorage.getItem('map_app');if(MAP_NAME[a])mapApp=a;}catch(_){}
+/* ── 開いているフォルダの上に「のこり ○件」を出す（おわりは、地図のピンの吹き出しで付ける） ── */
 const doneWord=p=>p.yama||p.yamaFrom?'配達おわり':'集荷おわり';
-// 時間指定の終わりの時刻（分）。午前中は 12 時。決まった時間でなければ null
-const timeEnd=t=>t==='午前中'?720:isPreset(t)?+t.split('-')[1]*60:null;
-function nextHTML(f,items){
+function restHTML(f,items){
   if(!items.length||f.hidden||isFav(f))return '';
-  const rest=items.filter(([p])=>!p.done),dn=items.length-rest.length;
-  const undo=nxLast&&nxLast.done&&nxLast.folder===f.id?`<button type="button" class="nx-undo ripple-host" onclick="nxUndo()">↩ 「${esc(nxLast.name)}」のおわりを取り消す</button>`:'';
-  if(!rest.length)return `<div class="nx fin">🎉 ぜんぶ おわりました（${dn}件）${undo}</div>`;
-  const [p,i]=rest[0],d=new Date(),now=d.getHours()*60+d.getMinutes();
-  // 回り始めてから（1件でも終わってから）、時間指定の終わりまで1時間を切った場所を知らせる
-  const hot=dn?rest.filter(([x])=>{const e=timeEnd(x.time);return e!==null&&e>now&&e-now<=60;}):[];
-  return `<div class="nx">
-    <div class="nx-top"><b>のこり ${rest.length}件</b><div class="nx-bar"><i style="width:${Math.round(dn/items.length*100)}%"></i></div>${dn}/${items.length}</div>
-    ${hot.length?`<div class="nx-warn">⏰ もうすぐ時間：${hot.slice(0,3).map(([x])=>esc(x.name)+'（'+timeText(x.time)+'）').join('、')}${hot.length>3?' ほか'+(hot.length-3)+'件':''}</div>`:''}
-    <div class="nx-name">つぎ：${esc(p.name)}</div>
-    <div class="nx-addr">${timeBadge(p.time)}${esc(shortAddr(p.addr))}</div>${p.sp?`<div class="pi-sp">📦 ${esc(p.sp)}</div>`:''}
-    <div class="nx-btns">
-      <button type="button" class="nx-go ripple-host" onclick="goMap('${mapApp}',places[${i}])">🗺️ ${MAP_NAME[mapApp]}で開く</button>
-      <button type="button" class="nx-ok ripple-host" onclick="nxDone(${i})">✓ ${doneWord(p)}</button>
-      <button type="button" class="nx-later ripple-host"${undo?'':' style="grid-column:1/-1"'} onclick="nxLater(${i})">${undo?'あとで行く':'あとで行く（いちばん後ろへ）'}</button>${undo?'<button type="button" class="nx-later ripple-host" onclick="nxUndo()">↩ おわりを取り消す</button>':''}
-    </div>
-  </div>`;
-}
-let nxAt=0;
-function nxDone(i){
-  // 続けて2回押してしまったとき、次の場所まで終わりにしない
-  const p=places[i];if(!p||Date.now()-nxAt<700)return;
-  nxAt=Date.now();p.done=true;nxLast=p;
-  save();render();sAdd();toast('✓ '+p.name+' は'+doneWord(p));
-}
-function nxUndo(){
-  if(!nxLast)return;
-  const p=nxLast;delete p.done;nxLast=null;nxAt=Date.now();
-  save();render();sCursor();toast(p.name+' を まだの場所に戻しました');
-}
-function nxLater(i){
-  const p=places[i];if(!p||Date.now()-nxAt<700)return;
-  nxAt=Date.now();
-  folderSetOrder(p.folder,[...places.filter(x=>x.folder===p.folder&&x!==p),p]);
-  sCursor();toast(p.name+' を いちばん後ろにしました');
-}
-// フォルダの場所を items の順に入れかえる（ほかのフォルダの場所の位置は変えない）
-function folderSetOrder(fid,items){
-  const cur=sel>=0?places[sel]:null,pos=[];
-  places.forEach((p,i)=>{if(p.folder===fid)pos.push(i);});
-  if(pos.length!==items.length)return false;
-  pos.forEach((i,j)=>{places[i]=items[j];});
-  sel=cur?places.indexOf(cur):-1;
-  save();render();
-  return true;
-}
-
-/* ── 回る順にならべる：終わった場所はそのまま上に残し、まだの場所だけをならべ直す ── */
-let ordFid='',ordPrev=null,ordBusy=false;   // ordPrev：ならべる前の順番
-function openOrd(fi){
-  const f=folders[fi];if(!f)return;
-  ordFid=f.id;
-  document.getElementById('ordSub').textContent=f.name+' の、まだ終わっていない '+folderPlaces(fi).filter(p=>!p.done).length+'件をならべます。地図のピンの番号も同じ順になります。';
-  document.getElementById('ordBack').style.display=ordPrev&&ordPrev.fid===ordFid?'':'none';
-  document.getElementById('ordModal').classList.add('show');sSelect();
-}
-function closeOrd(quiet){document.getElementById('ordModal').classList.remove('show');if(!quiet)sClose();}
-document.getElementById('ordModal').addEventListener('click',function(e){if(e.target===this)closeOrd();});
-function ordUndo(){
-  const o=ordPrev;closeOrd(true);if(!o)return;
-  // ならべたあとに足した場所は後ろに、消した場所は抜いて戻す
-  const now=places.filter(p=>p.folder===o.fid);
-  folderSetOrder(o.fid,[...o.items.filter(p=>now.includes(p)),...now.filter(p=>!o.items.includes(p))]);
-  ordPrev=null;sAdd();toast('前の順番にもどしました');
-}
-const hereNow=()=>new Promise(ok=>{
-  if(!navigator.geolocation)return ok(null);
-  navigator.geolocation.getCurrentPosition(g=>ok({lat:g.coords.latitude,lon:g.coords.longitude}),()=>ok(null),{enableHighAccuracy:true,maximumAge:60000,timeout:8000});
-});
-// 近い順：start から近い所を順につなぎ、そのあと道のりが短くなるように入れかえる（まっすぐの距離で比べる）
-function nearOrder(ps,start){
-  const g=new Map(ps.map(p=>[p,geoOf(p)]));
-  const on=ps.filter(p=>g.get(p)),off=ps.filter(p=>!g.get(p));
-  const d=(a,b)=>Math.hypot(a.lat-b.lat,(a.lon-b.lon)*.82);
-  let cur=start||(on[0]&&g.get(on[0]));
-  const rest=on.slice(),r=[];
-  while(rest.length){
-    let k=0;rest.forEach((p,i)=>{if(d(cur,g.get(p))<d(cur,g.get(rest[k])))k=i;});
-    const [p]=rest.splice(k,1);r.push(p);cur=g.get(p);
-  }
-  const pt=i=>i<0?start||null:r[i]?g.get(r[i]):null,leg=(a,b)=>a&&b?d(a,b):0;
-  for(let t=0,ch=true;ch&&t<30;t++){
-    ch=false;
-    for(let i=start?0:1;i<r.length-1;i++)for(let j=i+1;j<r.length;j++){
-      if(leg(pt(i-1),pt(j))+leg(pt(i),pt(j+1))<leg(pt(i-1),pt(i))+leg(pt(j),pt(j+1))-1e-9){
-        r.splice(i,j-i+1,...r.slice(i,j+1).reverse());ch=true;
-      }
-    }
-  }
-  return {list:[...r,...off],off:off.length};
-}
-async function ordRun(kind){
-  if(ordBusy)return;
-  const fid=ordFid,mine=()=>places.filter(p=>p.folder===fid);
-  let here=null;
-  closeOrd(true);
-  if(!mine().some(p=>!p.done)){sErr();toast('まだの場所がありません');return;}
-  if(kind!=='reg'){
-    ordBusy=true;toast('場所と距離を調べています…');
-    try{
-      const todo=mine().filter(p=>!p.done&&!geoOf(p));
-      [here]=await Promise.all([hereNow(),...Array.from({length:6},async()=>{while(todo.length)await geocode(todo.shift()).catch(()=>null);})]);
-    }finally{ordBusy=false;}
-  }
-  // 調べている間に変わっていることがあるので、いまの一覧で作る
-  const old=mine(),todo=old.filter(p=>!p.done);if(!todo.length)return;
-  let list,off=0;
-  if(kind==='reg'){
-    const ars=yamaAreaOrder(),yn=p=>+(p.yama||p.yamaFrom)||0;
-    const key=p=>{const k=+(p.ku||p.kuFrom)||0,z=+(p.zui||p.zuiFrom)||0;return k?k*2:z?z*2+1:yn(p)?100+ars.indexOf(yamaArea(p.addr)):1000;};
-    list=todo.slice().sort((a,b)=>key(a)-key(b));
-  }else{
-    const r=nearOrder(todo,here);list=r.list;off=r.off;
-    const rank=p=>{const e=timeEnd(p.time);return e===null?1e4:e;};
-    if(kind==='time')list.sort((a,b)=>rank(a)-rank(b));
-  }
-  ordPrev={fid,items:old};
-  folderSetOrder(fid,[...old.filter(p=>p.done),...list]);
-  sFanfare();
-  toast({near:here?'今いる所から近い順にならべました':'今いる所が分からないので、1件目から近い順にならべました',time:'時間指定の早い順にならべました',reg:'1区〜7区 → 山の順にならべました'}[kind]+(off?'（位置が分からない '+off+'件は後ろ）':''));
+  const dn=items.filter(([p])=>p.done).length;
+  return `<div class="nx"><div class="nx-top"><b>のこり ${items.length-dn}件</b><div class="nx-bar"><i style="width:${Math.round(dn/items.length*100)}%"></i></div>${dn}/${items.length}</div></div>`;
 }
 
 /* ── 名前・住所でさがす：登録してある場所と、フォルダの場所をまとめてさがす ── */
@@ -3055,8 +2902,6 @@ function goMap(type,p){
     return;
   }
   sOpen();
-  // 「つぎ」のカードの地図ボタンは、最後に使った地図アプリで開く
-  if(MAP_NAME[type]&&type!==mapApp){mapApp=type;try{localStorage.setItem('map_app',type)}catch(_){}render();}
   if(at&&type==='apple'){
     // Apple：ll が位置、q はピンに出す名前
     const u='?ll='+at+'&q='+encodeURIComponent(p.name);
@@ -3583,7 +3428,6 @@ swipeToClose('#pinForm .add-sheet',closePin,true);
 swipeToClose('#pickForm .add-sheet',closePick,true);
 swipeToClose('#zuiForm .add-sheet',closeZui,true);
 swipeToClose('#haiForm .add-sheet',closeHai,true);
-swipeToClose('#ordModal .sheet',closeOrd);
 // キーボードが出ているときの見えている画面の高さ（入力欄の部分の高さに使う）
 (function(){
   const set=()=>document.documentElement.style.setProperty('--vvh',(window.visualViewport?visualViewport.height:innerHeight)+'px');
@@ -3797,7 +3641,7 @@ function importBackup(e){
 function confirmRestore(){
   if(!pendingRestore)return;
   const oldBk=pendingRestore.hino;
-  places=pendingRestore.places;folders=pendingRestore.folders;pendingRestore=null;ordPrev=nxLast=null;
+  places=pendingRestore.places;folders=pendingRestore.folders;pendingRestore=null;
   if(oldBk)hinoOut();   // 日野方面を消す前のバックアップなら、同じようにゴミ箱へ入れる
   openFolders=openFolders.filter(id=>id===LOOSE||id===REG||id===HAI||folders.some(f=>f.id===id));
   sel=-1;save();saveFolders();saveOpen();render();closeRestore();
