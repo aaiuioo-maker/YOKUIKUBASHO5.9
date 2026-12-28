@@ -333,7 +333,7 @@ body{position:fixed;inset:0;width:100%}
 /* フォルダの上の「のこり ○件」 */
 .nx{background:#fff;border:2px solid var(--app-blue);border-radius:12px;padding:10px 12px;margin-bottom:8px}
 .nx-top{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--app-sub)}
-.nx-top b{color:var(--app-text);font-size:14px}
+.nx-top b{white-space:nowrap;color:var(--app-text);font-size:14px}
 .nx-bar{flex:1;height:7px;border-radius:4px;background:#e4e6ec;overflow:hidden}
 .nx-bar i{display:block;height:100%;background:#1e9e45}
 
@@ -1915,12 +1915,12 @@ function hinoBack(f){
   save();saveFolders();render();sAdd();toast('⛰ 日野方面の登録を元に戻しました');
 }
 
-/* ── 開いているフォルダの上に「のこり ○件」を出す（おわりは、地図のピンの吹き出しで付ける） ── */
+/* ── 開いているフォルダの上に、左「全部 ○件」・緑の棒・右「のこり ○件」を出す（おわりは、地図のピンの吹き出しで付ける） ── */
 const doneWord=p=>p.yama||p.yamaFrom?'配達おわり':'集荷おわり';
 function restHTML(f,items){
   if(!items.length||f.hidden||isFav(f))return '';
   const dn=items.filter(([p])=>p.done).length;
-  return `<div class="nx"><div class="nx-top"><b>のこり ${items.length-dn}件</b><div class="nx-bar"><i style="width:${Math.round(dn/items.length*100)}%"></i></div>${dn}/${items.length}</div></div>`;
+  return `<div class="nx"><div class="nx-top"><b>全部 ${items.length}件</b><div class="nx-bar"><i style="width:${Math.round(dn/items.length*100)}%"></i></div><b>のこり ${items.length-dn}件</b></div></div>`;
 }
 
 /* ── 名前・住所でさがす：登録してある場所と、フォルダの場所をまとめてさがす ── */
