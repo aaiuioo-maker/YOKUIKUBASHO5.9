@@ -138,6 +138,11 @@ body{position:fixed;inset:0;width:100%}
   transition:background .1s;position:relative;
 }
 .pi.sel{background:#eef4ff}
+/* フォルダの場所を左にスワイプすると、右から「ゴミ箱」が出る（--sx：左に動いた長さ） */
+.fd .pi{touch-action:pan-y}
+.pi.sw>:not(.pi-tr):not(.ripple-dot){transform:translateX(var(--sx,0px));transition:transform .18s}
+.pi-tr{position:absolute;top:0;bottom:0;right:0;width:84px;border:none;background:#e02020;color:#fff;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;z-index:3;transform:translateX(calc(84px + var(--sx,0px)));transition:transform .18s}
+.pi.sw.mov>*{transition:none!important}
 /* 選んでいる場所は、行全体を赤い四角で囲む（チェックを付けて灰色になっていても分かるように） */
 .pi.sel::before{content:'';position:absolute;inset:0;border:3px solid #e02020;border-radius:4px;pointer-events:none;z-index:2}
 .pi-icon{width:28px;height:28px;border-radius:8px;background:#e8e8f0;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
@@ -395,7 +400,11 @@ body{position:fixed;inset:0;width:100%}
 .leaflet-tooltip.mv-name{cursor:pointer}
 .leaflet-tooltip.mv-name small{display:block;font-size:10px;font-weight:600;color:#555;line-height:1.2;text-align:center;overflow:hidden;text-overflow:ellipsis}
 .leaflet-tooltip-top.mv-name:before{border-top-color:var(--app-blue)}
-.leaflet-tooltip-top.mv-name.tw:before{left:var(--ax,50%)}   /* 同じ場所に2個以上あるとき：三角を自分のピンの上に向ける */
+/* 同じ場所に2個以上あるとき：名前の吹き出しを縦に積む。どのピンの名前か分かるように番号を付け、下の三角はいちばん下だけに出す */
+.leaflet-tooltip-top.mv-name.tw:not(.tw-b):before{display:none}
+.leaflet-tooltip.mv-name.tw{max-width:11em}
+.mv-no{display:inline-block;min-width:15px;height:15px;border-radius:8px;padding:0 3px;margin-right:4px;box-sizing:border-box;background:var(--app-blue);color:#fff;font-size:10.5px;line-height:15px;text-align:center;vertical-align:1px}
+.mv-name.done .mv-no{background:#9a9aa2}
 .mv-fix.mv-add{border-color:var(--app-blue);color:var(--app-blue);font-size:14px;padding:10px 4px;margin:0 0 8px}
 /* ピンの色を選んだら、名前の吹き出しの枠と下の三角も同じ色にする */
 .leaflet-tooltip.mv-name.cr{border-color:#e02020}.leaflet-tooltip-top.mv-name.cr:before{border-top-color:#e02020}
@@ -516,6 +525,8 @@ body{position:fixed;inset:0;width:100%}
 .ku-pick.zui .ku-btn.on{background:#e8790c;border-color:#e8790c;color:#fff}
 .fd-clr.tei{background:#e6eefb;color:#1a4fa0}
 .fd-clr.zui{background:#fff1e3;color:#b85a00}
+.zui-sr{position:sticky;top:0;z-index:2;background:#fff;padding:10px 14px 8px;border-bottom:.5px solid var(--app-border)}   /* 一覧を動かしても、さがす欄は上に残す */
+.zui-sr .sr-box{margin:0}
 .zui-ku{font-size:12px;font-weight:700;color:#b85a00;padding:12px 14px 4px}
 .zui-row{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:.5px solid var(--app-border);cursor:pointer}
 /* チェックボックスは区の色（1区は青、2区は赤…）。✓を付けると、その色でぬる */
@@ -674,7 +685,7 @@ body{position:fixed;inset:0;width:100%}
 .pi-num{width:24px;height:24px;font-size:12px}
 .pi-arr{padding:9px 9px;font-size:12px}
 .nx{border:none;border-radius:16px;box-shadow:0 2px 12px rgba(26,110,216,.22);border-top:5px solid var(--app-blue)}
-.fd-acts2{gap:6px}.fd-acts2 .fd-clr,.fd-acts2 .fd-del{flex:1 1 auto;font-size:12.5px;padding:0 5px}
+.fd-acts2{gap:6px;flex-wrap:wrap}.fd-acts2 .fd-clr,.fd-acts2 .fd-del{flex:1 1 auto;font-size:12.5px;padding:0 5px}
 .fd-tool.map{padding:18px 8px;font-size:19px;border-radius:14px}
 #mapHint:not(.on){display:none}   /* 場所を選んだときだけ「選択中」を出す */
 .sec-cap{font-size:12.5px;font-weight:700;color:#5b6475;margin:20px 2px 8px}
@@ -1105,6 +1116,8 @@ body{position:fixed;inset:0;width:100%}
       <button class="ah-btn ok ripple-host" onclick="zuiAdd()">入れる</button>
     </div>
     <div class="add-body">
+      <!-- 随時は数が多いので、名前・住所でさがせる（定時・山のときは出さない） -->
+      <div class="zui-sr" id="zuiSr" style="display:none"><div class="sr-box"><input id="zuiQ" type="text" autocomplete="off" enterkeyhint="search" aria-label="随時集荷を名前・住所でさがす" placeholder="🔍 名前・住所でさがす" oninput="zuiSearch()" onkeydown="if(event.key==='Enter'&&!event.isComposing)this.blur()"><button type="button" class="sr-x ripple-host" id="zuiX" style="display:none" onclick="zuiQClear()">消す</button></div></div>
       <div class="bk-msg" id="zuiCnt" style="padding:8px 14px 0"></div>
       <div id="zuiList"></div>
     </div>
@@ -1746,10 +1759,9 @@ function render(){
           ${zuiBtn(fi)}
           ${yamaBtn(fi)}
           <div class="fd-acts2">
-          <button class="fd-clr ripple-host" onclick="openBulk(folders[${fi}].id)">📷 画像から</button>
           ${items.some(([p])=>p.done)?`<button class="fd-clr ripple-host" onclick="clearDone(${fi})">✓を外す</button>`:''}
           <button class="fd-clr ripple-host" onclick="${f.hidden?'showFolder':'hideFolder'}(${fi})">${f.hidden?'元に戻す':'フォルダに移す'}</button>
-          <button class="fd-del ripple-host" onclick="trashFolder(${fi})">ゴミ箱</button>
+          <button class="fd-del ripple-host" onclick="trashFolder(${fi})">フォルダをゴミ箱に移す</button>
           </div>
         </div>
       </div>
@@ -1817,15 +1829,61 @@ function restoreFolder(fi){
 function toggleTrash(){trashOpen=!trashOpen;render();sCursor();}
 function renderTrash(trashed,all){
   const el=document.getElementById('trashSec');
-  if(!trashed.length){el.innerHTML='';trashOpen=false;return;}
-  el.innerHTML=`<button class="hd-toggle ripple-host" onclick="toggleTrash()">🗑️ ゴミ箱（${trashed.length}）${trashOpen?'▲':'▼'}</button>`+
+  if(!trashed.length&&!trashPl.length){el.innerHTML='';trashOpen=false;return;}
+  el.innerHTML=`<button class="hd-toggle ripple-host" onclick="toggleTrash()">🗑️ ゴミ箱（${trashed.length+trashPl.length}）${trashOpen?'▲':'▼'}</button>`+
     (trashOpen?'<div class="hd-list">'+trashed.map(([f,fi])=>`
       <div class="hd-row">
         <div class="hd-ic">${f.icon?iconHTML(f.icon):'📁'}</div>
         <div class="hd-name">${esc(f.name)}（${all.filter(([p])=>p.folder===f.id).length}件）</div>
         <button class="hd-back ripple-host" onclick="restoreFolder(${fi})">戻す</button>
         <button class="hd-purge ripple-host" onclick="askDelFolder(${fi})">完全に消す</button>
-      </div>`).join('')+'</div>':'');
+      </div>`).join('')+trashPl.map((t,k)=>{
+        const f=folders.find(x=>x.id===t.p.folder);
+        return `
+      <div class="hd-row">
+        <div class="hd-ic">${iconHTML(emoji(t.p))}</div>
+        <div class="hd-name">${esc(t.p.name)}${f?'<small style="display:block;font-size:11px">📁 '+esc(f.name)+'</small>':''}</div>
+        <button class="hd-back ripple-host" onclick="restorePlace(${k})">戻す</button>
+        <button class="hd-purge ripple-host" onclick="askDelPlace(${k})">完全に消す</button>
+      </div>`;}).reverse().join('')+'</div>':'');
+}
+
+/* ── 場所を1件だけゴミ箱に入れる（フォルダの中の名前を左にスワイプ） ──
+   trashPl：{p：場所, n：フォルダの中で上から何番目だったか, at：入れた時刻}。「戻す」で同じフォルダの同じ順番に戻る */
+const TPKEY='map_trash_places';
+let trashPl=[];
+const okTrashPl=a=>Array.isArray(a)?a.filter(t=>t&&t.p&&typeof t.p.name==='string'):[];
+try{trashPl=okTrashPl(JSON.parse(localStorage.getItem(TPKEY)||'[]'))}catch(_){trashPl=[]}
+function saveTrashPl(){localStorage.setItem(TPKEY,JSON.stringify(trashPl))}
+function trashPlace(i){
+  const p=places[i];if(!p)return;
+  const cur=sel>=0?places[sel]:null;
+  trashPl.push({p,n:places.filter(x=>x.folder===p.folder).indexOf(p),at:Date.now()});
+  // 先にゴミ箱のほうを覚える（途中で止まっても、場所がなくならないように）
+  try{saveTrashPl();}catch(_){trashPl.pop();sErr();toast('保存できる容量を超えました');return;}
+  places.splice(i,1);
+  sel=cur?places.indexOf(cur):-1;
+  save();render();sDel();
+  toast('🗑️ '+p.name+' をゴミ箱に入れました。下の「ゴミ箱」から戻せます');
+}
+function restorePlace(k){
+  const t=trashPl[k];if(!t)return;
+  const p=t.p,f=folders.find(x=>x.id===p.folder&&!x.trashed),cur=sel>=0?places[sel]:null;
+  // もとのフォルダがもう無いときは「フォルダに入っていない場所」に戻す
+  if(!f)delete p.folder;
+  const next=f&&places.filter(x=>x.folder===f.id)[t.n];
+  if(next)places.splice(places.indexOf(next),0,p);else places.push(p);
+  sel=cur?places.indexOf(cur):-1;
+  save();trashPl.splice(k,1);saveTrashPl();render();sAdd();
+  toast(p.name+' を'+(f?'「'+f.name+'」':'「フォルダに入っていない場所」')+'に戻しました');
+}
+function askDelPlace(k){
+  const t=trashPl[k];if(!t)return;
+  document.getElementById('cfTitle').textContent='「'+t.p.name+'」を完全に消しますか？';
+  document.getElementById('cfSub').textContent='もう元には戻せません。';
+  confirmFn=()=>{trashPl=trashPl.filter(x=>x!==t);saveTrashPl();render();sDel();toast(t.p.name+' を削除しました');};
+  document.getElementById('confirmModal').classList.add('show');
+  sSelect();
 }
 
 /* ── 日野方面をなくす ──
@@ -2180,7 +2238,10 @@ const REG_LABEL={ku:'定時集荷',zui:'随時集荷',yama:'山'};
 function sheetKus(){return zuiKind==='yama'?[1,2].filter(n=>zuiMasters(n,'yama').length):zuiKind==='ku'?[1,2,3,4,5,6,7].filter(n=>zuiMasters(n,'ku').length):zuiKus(zuiFi);}
 function openZui(fi,kind){
   zuiFi=fi;zuiKind=kind||'zui';zuiSel=new Set();
+  document.getElementById('zuiQ').value='';
+  document.getElementById('zuiSr').style.display=zuiKind==='zui'?'':'none';
   zuiDraw();
+  document.querySelector('#zuiForm .add-body').scrollTop=0;
   document.getElementById('zuiForm').classList.add('show');
   sSelect();
 }
@@ -2320,24 +2381,30 @@ function yamaOrdClear(){
 function zuiDraw(){
   const f=folders[zuiFi];if(!f)return;
   const t=REG_LABEL[zuiKind];
+  // 随時だけ：さがす欄の文字が、名前か住所に入っている場所だけを出す（ひらがな・カタカナ、全角・半角は同じとみなす）
+  const raw=zuiKind==='zui'?document.getElementById('zuiQ').value:'',q=srKey(raw);
+  document.getElementById('zuiX').style.display=raw?'':'none';
   let h='';
   sheetKus().forEach(n=>{
+    const ms=zuiMasters(n,zuiKind).filter(m=>!q||srKey(m.name).includes(q)||srKey(m.addr).includes(q));
+    if(!ms.length)return;
     h+=`<div class="zui-ku ${regCol(zuiKind,n)}">${zuiKind==='yama'?'':t+' '}${regName(zuiKind,n)}</div>`;
     const row=(m,col)=>{
       const i=places.indexOf(m),inn=inFolder(m,f.id);
       return `<label class="zui-row ${col}${inn?' in':''}"><input type="checkbox" ${inn?'checked disabled':(zuiSel.has(i)?'checked':'')} onchange="zuiPick(${i},this.checked)">
         <span><b>${esc(m.name)}${rowTime(m.time)}</b><small>${esc(m.addr||'')}</small></span>${inn?'<em>入っています</em>':''}</label>`;
     };
-    const ms=zuiMasters(n,zuiKind);
     if(zuiKind!=='yama'){h+=ms.map(m=>row(m,regCol(zuiKind,n))).join('');return;}
     // 山は地区ごとに分けて、地区の色を付ける
     h+=yamaHTML(ms,row,!h.includes('ym-bar'));
   });
   document.getElementById('zuiTitle').textContent=t+'を入れる（'+f.name+'）';
-  document.getElementById('zuiList').innerHTML=h||'<div class="bk-msg" style="padding:14px">'+t+'の場所はまだありません。場所の「詳細」で'+t+'の区を付けてください。</div>';
+  document.getElementById('zuiList').innerHTML=h||(q?'<div class="bk-msg" style="padding:14px">見つかりませんでした</div>':'')||'<div class="bk-msg" style="padding:14px">'+t+'の場所はまだありません。場所の「詳細」で'+t+'の区を付けてください。</div>';
   document.getElementById('zuiCnt').textContent=zuiSel.size?zuiSel.size+' 件を入れます':'入れる場所を押してください';
 }
 function zuiPick(i,on){if(on)zuiSel.add(i);else zuiSel.delete(i);sCursor();document.getElementById('zuiCnt').textContent=zuiSel.size?zuiSel.size+' 件を入れます':'入れる場所を押してください';}
+function zuiSearch(){zuiDraw();document.querySelector('#zuiForm .add-body').scrollTop=0;}   // 押したしるし（zuiSel）は、文字を変えても残る
+function zuiQClear(){document.getElementById('zuiQ').value='';zuiSearch();sCursor();}
 function closeZui(){document.getElementById('zuiForm').classList.remove('show');sClose();}
 document.getElementById('zuiForm').addEventListener('click',function(e){if(e.target===this)closeZui();});
 function zuiAdd(){
@@ -2830,6 +2897,76 @@ function dragEnd(){
   document.addEventListener('mouseup',dragEnd);
 })();
 
+/* ── フォルダの中の名前を左にスワイプ → 右に「ゴミ箱」が出る。押すとその1件だけゴミ箱へ ──
+   登録場所フォルダ・配達場所フォルダ・フォルダに入っていない場所（data-f がマイナス）では出さない */
+const SW_W=84;
+let sw=null,swOpen=null,swNoClick=0;
+function swSet(row,x){row.style.setProperty('--sx',x+'px');}
+function swClose(){
+  const row=swOpen;swOpen=null;
+  if(!row||!row.isConnected)return;
+  swSet(row,0);
+  setTimeout(()=>{if(row===swOpen||(sw&&sw.row===row))return;row.classList.remove('sw');const b=row.querySelector('.pi-tr');if(b)b.remove();},200);
+}
+function swStart(e){
+  if(drag||(e.touches&&e.touches.length>1)){sw=null;return;}
+  if(e.type==='mousedown'&&e.button)return;
+  if(e.target.closest('.pi-tr'))return;
+  const row=e.target.closest('.fd-body .pi'),fd=row&&row.closest('.fd');
+  if(swOpen&&swOpen!==row)swClose();
+  if(!row||!(+fd.dataset.f>=0))return;
+  sw={row,x:evX(e),y:evY(e),from:swOpen===row?-SW_W:0,dx:0,on:false};
+}
+function swMove(e){
+  if(!sw)return;
+  const dx=evX(e)-sw.x,dy=evY(e)-sw.y;
+  if(!sw.on){
+    if(Math.abs(dx)<8&&Math.abs(dy)<8)return;
+    // たてに動かしたとき（一覧のスクロール）と、閉じているのに右へ動かしたときは何もしない
+    if(Math.abs(dx)<=Math.abs(dy)*1.2||(!sw.from&&dx>0)){sw=null;return;}
+    sw.on=true;
+    if(!sw.row.querySelector('.pi-tr')){
+      const b=document.createElement('button');
+      b.type='button';b.className='pi-tr';b.textContent='ゴミ箱';
+      b.setAttribute('aria-label',places[+sw.row.dataset.i].name+' をゴミ箱に入れる');
+      b.onclick=ev=>{ev.stopPropagation();swOpen=null;trashPlace(+b.parentNode.dataset.i);};
+      sw.row.appendChild(b);
+    }
+    sw.row.classList.add('sw','mov');
+  }
+  if(e.cancelable)e.preventDefault();
+  sw.dx=Math.max(-SW_W,Math.min(0,sw.from+dx));
+  swSet(sw.row,sw.dx);
+}
+function swEnd(e){
+  const s=sw;sw=null;
+  if(!s)return;
+  if(!s.on){
+    // 出ているときに、名前の欄をただ押したら閉じる
+    if(s.from){swNoClick=Date.now()+400;swClose();}
+    return;
+  }
+  swNoClick=Date.now()+400;
+  s.row.classList.remove('mov');
+  swOpen=s.row;
+  if(e.type!=='touchcancel'&&s.dx<(s.from?-SW_W*.7:-SW_W*.4)){swSet(s.row,-SW_W);sCursor();}
+  else swClose();
+}
+(function(){
+  const list=document.getElementById('scrollArea');
+  list.addEventListener('touchstart',swStart,{passive:true});
+  document.addEventListener('touchmove',swMove,{passive:false});
+  document.addEventListener('touchend',swEnd);
+  document.addEventListener('touchcancel',swEnd);
+  list.addEventListener('mousedown',swStart);
+  document.addEventListener('mousemove',swMove);
+  document.addEventListener('mouseup',swEnd);
+  // スワイプの直後に、名前や「詳細」を押したことにならないようにする
+  list.addEventListener('click',e=>{
+    if(Date.now()<swNoClick&&!e.target.closest('.pi-tr')){swNoClick=0;e.preventDefault();e.stopPropagation();}
+  },true);
+})();
+
 /* ── Detail (arrow tap only) ── */
 let detIdx=-1;
 function openDetail(i){
@@ -3203,7 +3340,7 @@ function drawPins(){
     const m=L.marker([g.lat,g.lon],{icon:L.divIcon({className:'',html:`<div class="mv-pin${timeCls(p.time)}${pinCls(p)}${p.done?' done':''}">${k+1}</div>`,iconSize:[30,30],iconAnchor:[15-dx,15],popupAnchor:[dx,-15]})})
       .bindPopup(popupHTML(k),{autoPanPaddingTopLeft:[10,60]})
       // ピンの上に、いつも名前だけの吹き出しを出す
-      .bindTooltip((isPreset(p.time)?`<span class="mv-when ${timeOf(p.time)[2]}">${timeText(p.time)}</span>`:'')+'<span class="mv-nm">'+(p.done?'<i class="mv-x">✕</i>':'')+esc(p.name||'')+(townOf(p.addr)?'<small>'+esc(townOf(p.addr))+'</small>':'')+'</span>',{permanent:true,interactive:true,direction:'top',offset:[0,-14],className:'mv-name'+(grp.length>1?' tw':'')+(p.done?' done':pinCls(p))})
+      .bindTooltip((isPreset(p.time)?`<span class="mv-when ${timeOf(p.time)[2]}">${timeText(p.time)}</span>`:'')+'<span class="mv-nm">'+(grp.length>1?'<span class="mv-no">'+(k+1)+'</span>':'')+(p.done?'<i class="mv-x">✕</i>':'')+esc(p.name||'')+(townOf(p.addr)?'<small>'+esc(townOf(p.addr))+'</small>':'')+'</span>',{permanent:true,interactive:true,direction:'top',offset:[0,-14],className:'mv-name'+(grp.length>1?' tw':'')+(p.done?' done':pinCls(p))})
       .addTo(mvLayer);
     m.dx=dx;
     mvMarks.push(m);
@@ -3219,23 +3356,17 @@ function mvSame(){
   mvList.forEach(p=>{const g=geoOf(p);if(!g)return;const key=(+g.lat).toFixed(5)+','+(+g.lon).toFixed(5);(by[key]=by[key]||[]).push(p);out.set(p,by[key]);});
   return out;
 }
-// 同じ場所の名前の吹き出しが重ならないように並べる：2つずつ横に、3つ目からは上の段に
+// 同じ場所の名前の吹き出しが重ならないように、縦に積む（番号の小さいほうが上）
 function mvTwin(ms){
-  const it=ms.map(m=>{
-    const t=m.getTooltip(),e=t.getElement(),wh=e.querySelector('.mv-when');
-    return {m,t,e,w:e.offsetWidth,bw:Math.max(e.offsetWidth,wh?wh.offsetWidth:0),h:e.offsetHeight+(wh?wh.offsetHeight+6:0)};
-  });
   let up=0;
-  for(let i=0;i<it.length;i+=2){
-    const row=it.slice(i,i+2);
-    row.forEach((o,j)=>{
-      const x=row.length<2?0:j?3+o.bw/2:-3-o.bw/2;
-      o.t.options.offset=L.point(x,-14-up);
-      o.e.style.setProperty('--ax',Math.max(10,Math.min(o.w-10,o.w/2+o.m.dx-x))+'px');
-      o.t.update();
-    });
-    up+=Math.max(...row.map(o=>o.h))+8;
-  }
+  ms.slice().reverse().forEach((m,j)=>{
+    const t=m.getTooltip(),e=t.getElement(),wh=e.querySelector('.mv-when');
+    e.classList.toggle('tw-b',!j);
+    const h=e.offsetHeight+(wh?wh.offsetHeight+6:0)+4;   // update() で中身が作り直されるので、先に高さをはかる
+    t.options.offset=L.point(0,-14-up);
+    t.update();
+    up+=h;
+  });
 }
 // 同じ場所にもう1個足す（配達が2つあるとき）。時間・色・おわりのしるしは、足したほうで別に決められる
 //   dup：足した1個のしるし。時間や名前を変えても、登録してあるもとの場所は変えない
@@ -3653,7 +3784,7 @@ let pendingRestore=null;
 function exportBackup(){
   const latest=JSON.parse(localStorage.getItem(KEY)||'[]');
   if(!latest.length&&!folders.length){sErr();toast('登録されている場所がありません');return;}
-  const json=JSON.stringify({version:3,exportedAt:new Date().toISOString(),count:latest.length,hinoOut:1,places:latest,folders},null,2);
+  const json=JSON.stringify({version:3,exportedAt:new Date().toISOString(),count:latest.length,hinoOut:1,places:latest,folders,trashPlaces:trashPl},null,2);
   const date=new Date().toISOString().slice(0,10).replace(/-/g,'');
   const fname='map_places_'+date+'.json';
   try{
@@ -3677,7 +3808,7 @@ function importBackup(e){
       const loaded=Array.isArray(raw)?raw:(raw.places&&Array.isArray(raw.places)?raw.places:null);
       const lf=(!Array.isArray(raw)&&Array.isArray(raw.folders))?raw.folders.filter(f=>f&&typeof f.id==='string'&&typeof f.name==='string'):[];
       if(!loaded||(!loaded.length&&!lf.length)||(loaded.length&&typeof loaded[0].name!=='string'))throw 0;
-      pendingRestore={places:loaded,folders:lf,hino:!raw.hinoOut};
+      pendingRestore={places:loaded,folders:lf,hino:!raw.hinoOut,trash:Array.isArray(raw.trashPlaces)?okTrashPl(raw.trashPlaces):null};
       document.getElementById('restoreSub').textContent=file.name+'\n'+loaded.length+'件'+(lf.length?'（フォルダ'+lf.length+'個）':'')+'が見つかりました。現在の'+places.length+'件は上書きされます。';
       document.getElementById('restorePreview').textContent=loaded.slice(0,6).map(p=>'・'+p.name+' — '+p.addr).join('\n')+(loaded.length>6?'\n…他'+(loaded.length-6)+'件':'');
       document.getElementById('restoreModal').classList.add('show');
@@ -3690,7 +3821,9 @@ function importBackup(e){
 function confirmRestore(){
   if(!pendingRestore)return;
   const oldBk=pendingRestore.hino;
-  places=pendingRestore.places;folders=pendingRestore.folders;pendingRestore=null;
+  places=pendingRestore.places;folders=pendingRestore.folders;
+  if(pendingRestore.trash){trashPl=pendingRestore.trash;saveTrashPl();}   // 前の形のバックアップなら、今のゴミ箱の場所は残す
+  pendingRestore=null;
   if(oldBk)hinoOut();   // 日野方面を消す前のバックアップなら、同じようにゴミ箱へ入れる
   openFolders=openFolders.filter(id=>id===LOOSE||id===REG||id===HAI||folders.some(f=>f.id===id));
   sel=-1;save();saveFolders();saveOpen();render();closeRestore();
