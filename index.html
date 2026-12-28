@@ -395,6 +395,8 @@ body{position:fixed;inset:0;width:100%}
 .leaflet-tooltip.mv-name{cursor:pointer}
 .leaflet-tooltip.mv-name small{display:block;font-size:10px;font-weight:600;color:#555;line-height:1.2;text-align:center;overflow:hidden;text-overflow:ellipsis}
 .leaflet-tooltip-top.mv-name:before{border-top-color:var(--app-blue)}
+.leaflet-tooltip-top.mv-name.tw:before{left:var(--ax,50%)}   /* 同じ場所に2個以上あるとき：三角を自分のピンの上に向ける */
+.mv-fix.mv-add{border-color:var(--app-blue);color:var(--app-blue);font-size:14px;padding:10px 4px;margin:0 0 8px}
 /* ピンの色を選んだら、名前の吹き出しの枠と下の三角も同じ色にする */
 .leaflet-tooltip.mv-name.cr{border-color:#e02020}.leaflet-tooltip-top.mv-name.cr:before{border-top-color:#e02020}
 .leaflet-tooltip.mv-name.cg{border-color:#1e9e45}.leaflet-tooltip-top.mv-name.cg:before{border-top-color:#1e9e45}
@@ -2038,7 +2040,7 @@ const fromReg=(p,x)=>REGS.some(k=>p[k+'From']&&+x[k]===+p[k+'From']);
 //   次の日にまた呼び出したとき、直したピンの位置・備考・名前・アイコンがそのまま出る
 //   key：もとの場所を探す住所（住所を書きかえたときは、書きかえる前の住所を渡す）
 function kuSync(p,key){
-  if(!p||!(p.kuFrom||p.zuiFrom||p.yamaFrom))return;
+  if(!p||p.dup||!(p.kuFrom||p.zuiFrom||p.yamaFrom))return;   // 地図で足した2個目（dup）は、もとの場所を変えない
   const nk=a=>(a||'').replace(/[\s　]+/g,'');
   const k=nk(key===undefined?p.addr:key);
   const ms=places.filter(x=>x!==p&&nk(x.addr)===k&&(p.kuFrom?+x.ku===+p.kuFrom:p.zuiFrom?+x.zui===+p.zuiFrom:+x.yama===+p.yamaFrom));
@@ -2073,7 +2075,7 @@ function regOf(p){
 // 時間指定を変えたとき：定時・随時・山に登録してある場所なら、もとの場所にもその時間を覚える（外したら忘れる）。
 //   tKeep：覚えた時間のしるし。次にフォルダへ入れるとき、この時間も付いてくる。登録してある場所なら true
 function timeSync(p,m){
-  if(m===undefined)m=regOf(p);
+  if(m===undefined)m=p.dup?null:regOf(p);
   (m&&m!==p?[p,m]:[p]).forEach(x=>{
     if(p.time){x.time=p.time;x.tKeep=1;}else{delete x.time;delete x.tKeep;}
   });
@@ -2082,7 +2084,7 @@ function timeSync(p,m){
 // 登録場所フォルダに入れる「もとの場所」を、p の写しから作る
 function regCopy(p){
   const m=JSON.parse(JSON.stringify(p));
-  ['folder','done','hai','sh','hy','pin','kuFrom','zuiFrom','yamaFrom'].forEach(k=>delete m[k]);
+  ['folder','done','hai','sh','hy','pin','dup','kuFrom','zuiFrom','yamaFrom'].forEach(k=>delete m[k]);
   return m;
 }
 // ふつうのフォルダの中に、区の付いた場所があれば、もとの場所を登録場所フォルダへ移し、フォルダには写しを残す。
@@ -2875,7 +2877,7 @@ function copyToFolder(fid){
   if(detIdx<0||fid==='-')return;
   const q=JSON.parse(JSON.stringify(places[detIdx]));
   if(fid)q.folder=fid;else delete q.folder;
-  q.done=false;delete q.hai;delete q.sh;REGS.forEach(k=>{if(q[k])q[k+'From']=+q[k];delete q[k];});   // コピーは区のもとの場所にしない
+  q.done=false;delete q.hai;delete q.sh;delete q.dup;REGS.forEach(k=>{if(q[k])q[k+'From']=+q[k];delete q[k];});   // コピーは区のもとの場所にしない
   places.splice(detIdx+1,0,q);
   if(sel>detIdx)sel++;
   save();render();sAdd();dc.value='-';
@@ -3051,6 +3053,7 @@ function popupHTML(k){
   const opts=mvList.map((_,j)=>`<option value="${j}"${j===k?' selected':''}>${j+1}</option>`).join('');
   return `<div class="mv-pop"><b>${k+1}. ${esc(p.name)}</b><div class="addr">${timeBadge(p.time)}${esc(shortAddr(p.addr))}${p.sp?`<div class="pi-sp">📦 ${esc(p.sp)}</div>`:''}</div>
     <button type="button" class="mv-done${p.done?' on':''}" onclick="mvDone(${k})">${p.done?'✕ '+doneWord(p)+'（押すと外す）':'☐ '+doneWord(p)+'にする'}</button>
+    ${mvFi>=0?`<button type="button" class="mv-fix mv-add" onclick="mvAddSame(${k})">➕ 同じ場所にもう1個足す</button>`:''}
     <label class="mv-num">番号を変える <select onchange="mvRenum(${k},+this.value)">${opts}</select> 番</label>
     <div class="mv-tm"><span>時間指定</span>
       <button type="button" class="${!isPreset(p.time)?'on':''}" onclick="mvSetTime(${k},'')">なし</button>
@@ -3193,20 +3196,60 @@ let mvFi=-1,mvMarks=[];
 function drawPins(){
   if(mvYama)return drawYama();
   mvLayer.clearLayers();mvMarks=[];
-  const pts=[],miss=[];
+  const pts=[],miss=[],same=mvSame();
   mvList.forEach((p,k)=>{
-    const g=geoOf(p);
+    const g=geoOf(p),grp=same.get(p)||[p],dx=(grp.indexOf(p)-(grp.length-1)/2)*32;   // 同じ場所のピンは横に並べる
     if(!g){miss.push(p.name);mvMarks.push(null);return;}
-    const m=L.marker([g.lat,g.lon],{icon:L.divIcon({className:'',html:`<div class="mv-pin${timeCls(p.time)}${pinCls(p)}${p.done?' done':''}">${k+1}</div>`,iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-15]})})
+    const m=L.marker([g.lat,g.lon],{icon:L.divIcon({className:'',html:`<div class="mv-pin${timeCls(p.time)}${pinCls(p)}${p.done?' done':''}">${k+1}</div>`,iconSize:[30,30],iconAnchor:[15-dx,15],popupAnchor:[dx,-15]})})
       .bindPopup(popupHTML(k),{autoPanPaddingTopLeft:[10,60]})
       // ピンの上に、いつも名前だけの吹き出しを出す
-      .bindTooltip((isPreset(p.time)?`<span class="mv-when ${timeOf(p.time)[2]}">${timeText(p.time)}</span>`:'')+'<span class="mv-nm">'+(p.done?'<i class="mv-x">✕</i>':'')+esc(p.name||'')+(townOf(p.addr)?'<small>'+esc(townOf(p.addr))+'</small>':'')+'</span>',{permanent:true,interactive:true,direction:'top',offset:[0,-14],className:'mv-name'+(p.done?' done':pinCls(p))})
+      .bindTooltip((isPreset(p.time)?`<span class="mv-when ${timeOf(p.time)[2]}">${timeText(p.time)}</span>`:'')+'<span class="mv-nm">'+(p.done?'<i class="mv-x">✕</i>':'')+esc(p.name||'')+(townOf(p.addr)?'<small>'+esc(townOf(p.addr))+'</small>':'')+'</span>',{permanent:true,interactive:true,direction:'top',offset:[0,-14],className:'mv-name'+(grp.length>1?' tw':'')+(p.done?' done':pinCls(p))})
       .addTo(mvLayer);
+    m.dx=dx;
     mvMarks.push(m);
     pts.push([g.lat,g.lon]);
   });
+  new Set(same.values()).forEach(grp=>{if(grp.length>1)mvTwin(grp.map(p=>mvMarks[mvList.indexOf(p)]));});
   document.getElementById('mvSub').textContent=pts.length+'か所'+(miss.length?'（見つからない：'+miss.join('、')+'）':'　ピンを押すと色や番号を変えられます。地図を長押しするとピンを立てられます');
   return pts;
+}
+// 同じ位置にある場所をまとめる（場所 → 同じ位置の場所の一覧）
+function mvSame(){
+  const by={},out=new Map();
+  mvList.forEach(p=>{const g=geoOf(p);if(!g)return;const key=(+g.lat).toFixed(5)+','+(+g.lon).toFixed(5);(by[key]=by[key]||[]).push(p);out.set(p,by[key]);});
+  return out;
+}
+// 同じ場所の名前の吹き出しが重ならないように並べる：2つずつ横に、3つ目からは上の段に
+function mvTwin(ms){
+  const it=ms.map(m=>{
+    const t=m.getTooltip(),e=t.getElement(),wh=e.querySelector('.mv-when');
+    return {m,t,e,w:e.offsetWidth,bw:Math.max(e.offsetWidth,wh?wh.offsetWidth:0),h:e.offsetHeight+(wh?wh.offsetHeight+6:0)};
+  });
+  let up=0;
+  for(let i=0;i<it.length;i+=2){
+    const row=it.slice(i,i+2);
+    row.forEach((o,j)=>{
+      const x=row.length<2?0:j?3+o.bw/2:-3-o.bw/2;
+      o.t.options.offset=L.point(x,-14-up);
+      o.e.style.setProperty('--ax',Math.max(10,Math.min(o.w-10,o.w/2+o.m.dx-x))+'px');
+      o.t.update();
+    });
+    up+=Math.max(...row.map(o=>o.h))+8;
+  }
+}
+// 同じ場所にもう1個足す（配達が2つあるとき）。時間・色・おわりのしるしは、足したほうで別に決められる
+//   dup：足した1個のしるし。時間や名前を変えても、登録してあるもとの場所は変えない
+function mvAddSame(k){
+  const p=mvList[k];if(!p||mvFi<0)return;
+  const q=JSON.parse(JSON.stringify(p)),i=places.indexOf(p);
+  ['time','tKeep','done','pin'].forEach(f=>delete q[f]);
+  q.dup=1;
+  places.splice(i+1,0,q);
+  if(sel>i)sel++;
+  save();render();
+  mvList=folderPlaces(mvFi);
+  mvMap.closePopup();drawPins();
+  sAdd();toast('➕ '+p.name+' をもう1個足しました（'+(k+2)+'番）');
 }
 /* ── 地図を長押しして、そこにピンを立てる（名前だけ入れて、開いているフォルダに足す） ── */
 let pinTmp=null;   // 名前を入れるまでの仮のピン
@@ -3283,22 +3326,27 @@ function mvFixStart(k){
   document.getElementById('mvSub').textContent='「'+p.name+'」のピンを、正しい場所まで指で動かしてください';
   sSelect();
   m.once('dragend',()=>{
-    const ll=m.getLatLng();
+    // 横にずらして出しているピンは、ずらした分を足して、指をはなした所の位置にする
+    const ll=mvMap.layerPointToLatLng(mvMap.latLngToLayerPoint(m.getLatLng()).add([m.dx||0,0]));
+    const tw=mvTwins(p);
     p.geo={q:cleanAddr(p.addr||p.name),lat:ll.lat,lon:ll.lng,manual:true,...(p.geo&&p.geo.pt?{pt:true}:{})};
-    kuSync(p);
+    tw.forEach(x=>{if(x!==p)x.geo={...p.geo};kuSync(x);});
     m.dragging.disable();
     if(el)el.classList.remove('mv-moving');
     save();drawPins();
     sAdd();toast(p.name+' の位置を直しました');
   });
 }
+// 「もう1個足す」で足した、同じ名前・同じ住所・同じ位置のもの（自分も入る）。位置を直すときは一緒に動かす
+function mvTwins(p){return (mvSame().get(p)||[p]).filter(x=>x===p||((x.dup||p.dup)&&x.name===p.name&&nkAddr(x.addr)===nkAddr(p.addr)));}
 // 手で直した位置をやめて、住所から探した位置にもどす
 async function mvFixReset(k){
   const p=mvList[k];if(!p)return;
+  const tw=mvTwins(p);
   delete p.geo;
   mvMap.closePopup();
   try{await geocode(p);}catch(_){}
-  kuSync(p);
+  tw.forEach(x=>{if(x!==p){if(p.geo)x.geo={...p.geo};else delete x.geo;}kuSync(x);});
   save();drawPins();
   sCursor();toast(p.name+' を住所の位置にもどしました');
 }
