@@ -411,14 +411,14 @@ body{position:fixed;inset:0;width:100%}
 .leaflet-tooltip.mv-name.cg{border-color:#1e9e45}.leaflet-tooltip-top.mv-name.cg:before{border-top-color:#1e9e45}
 .leaflet-tooltip.mv-name.cy{border-color:#f2c200}.leaflet-tooltip-top.mv-name.cy:before{border-top-color:#f2c200}
 /* 配達の種類：名前の吹き出しの枠の右横に出すアイコン */
-.mv-kind{position:absolute;left:calc(100% + 4px);top:50%;transform:translateY(-50%);box-sizing:border-box;width:40px;height:38px;padding-top:2px;background:#fff;border:1.5px solid var(--kd);border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.25);text-align:center}
-.mv-kind svg{display:block;width:26px;height:21px;margin:0 auto}
-.mv-kind i{display:block;font-style:normal;font-size:9px;font-weight:800;line-height:11px;color:var(--kd);letter-spacing:-.03em}
+.mv-kind{position:absolute;left:calc(100% + 4px);top:50%;transform:translateY(-50%);box-sizing:border-box;width:38px;height:28px;padding-top:1px;background:#fff;border:1.5px solid var(--kd);border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.25);text-align:center}
+.mv-kind svg{display:block;width:19px;height:15px;margin:0 auto}
+.mv-kind i{display:block;font-style:normal;font-size:8.5px;font-weight:800;line-height:9px;color:var(--kd);letter-spacing:-.03em}
 .mv-name.done .mv-kind{filter:grayscale(1)}
-.mv-tm.kd button{border-color:var(--kd,#c4c4cc);color:var(--kd,#444);font-size:10.5px;letter-spacing:-.03em;padding:5px 0;align-self:stretch}
+.mv-tm.kd button{border-color:var(--kd,#c4c4cc);color:var(--kd,#444);font-size:10.5px;letter-spacing:-.03em;padding:2px 0;line-height:1.2;align-self:stretch}
 .mv-tm.kd button.on{background:var(--kd,var(--app-blue));color:#fff}
-.mv-tm.kd svg{display:block;width:30px;height:24px;margin:0 auto 2px}
-.mv-tm.kd button.on svg{background:#fff;border-radius:5px;padding:1px 3px;box-sizing:content-box}
+.mv-tm.kd svg{display:block;width:20px;height:16px;margin:0 auto 1px}
+.mv-tm.kd button.on svg{background:#fff;border-radius:5px;padding:0 3px;box-sizing:content-box}
 /* ピンの吹き出しの「番号を変える」 */
 .mv-num{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-size:12px;color:#444}
 .mv-num select{font-size:15px;font-family:inherit;padding:4px 6px;border:1.5px solid #c4c4cc;border-radius:8px;background:#fff}
@@ -3394,7 +3394,7 @@ function mvTwin(ms){
   ms.slice().reverse().forEach((m,j)=>{
     const t=m.getTooltip(),e=t.getElement(),wh=e.querySelector('.mv-when');
     e.classList.toggle('tw-b',!j);
-    const h=Math.max(e.offsetHeight,e.querySelector('.mv-kind')?38:0)+(wh?wh.offsetHeight+6:0)+4;   // update() で中身が作り直されるので、先に高さをはかる
+    const h=Math.max(e.offsetHeight,e.querySelector('.mv-kind')?28:0)+(wh?wh.offsetHeight+6:0)+4;   // update() で中身が作り直されるので、先に高さをはかる
     t.options.offset=L.point(0,-14-up);
     t.update();
     up+=h;
