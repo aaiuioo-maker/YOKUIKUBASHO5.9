@@ -410,6 +410,15 @@ body{position:fixed;inset:0;width:100%}
 .leaflet-tooltip.mv-name.cr{border-color:#e02020}.leaflet-tooltip-top.mv-name.cr:before{border-top-color:#e02020}
 .leaflet-tooltip.mv-name.cg{border-color:#1e9e45}.leaflet-tooltip-top.mv-name.cg:before{border-top-color:#1e9e45}
 .leaflet-tooltip.mv-name.cy{border-color:#f2c200}.leaflet-tooltip-top.mv-name.cy:before{border-top-color:#f2c200}
+/* 配達の種類：名前の吹き出しの枠の右横に出すアイコン */
+.mv-kind{position:absolute;left:calc(100% + 4px);top:50%;transform:translateY(-50%);box-sizing:border-box;width:40px;height:38px;padding-top:2px;background:#fff;border:1.5px solid var(--kd);border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.25);text-align:center}
+.mv-kind svg{display:block;width:26px;height:21px;margin:0 auto}
+.mv-kind i{display:block;font-style:normal;font-size:9px;font-weight:800;line-height:11px;color:var(--kd);letter-spacing:-.03em}
+.mv-name.done .mv-kind{filter:grayscale(1)}
+.mv-tm.kd button{border-color:var(--kd,#c4c4cc);color:var(--kd,#444);font-size:10.5px;letter-spacing:-.03em;padding:5px 0;align-self:stretch}
+.mv-tm.kd button.on{background:var(--kd,var(--app-blue));color:#fff}
+.mv-tm.kd svg{display:block;width:30px;height:24px;margin:0 auto 2px}
+.mv-tm.kd button.on svg{background:#fff;border-radius:5px;padding:1px 3px;box-sizing:content-box}
 /* ピンの吹き出しの「番号を変える」 */
 .mv-num{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-size:12px;color:#444}
 .mv-num select{font-size:15px;font-family:inherit;padding:4px 6px;border:1.5px solid #c4c4cc;border-radius:8px;background:#fff}
@@ -419,6 +428,7 @@ body{position:fixed;inset:0;width:100%}
 /* 現在地の赤い丸 */
 .mv-me{width:18px;height:18px;border-radius:50%;background:#ff2d2d;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.15),0 1px 4px rgba(0,0,0,.4)}
 .mv-pop{font-family:-apple-system,'Helvetica Neue',sans-serif;min-width:180px}
+.leaflet-popup-scrolled .mv-pop{padding-right:8px}
 .mv-pop b{font-size:14px}
 .mv-pop .addr{font-size:16px;font-weight:600;line-height:1.4;color:#333;margin:3px 0 8px}
 .mv-fix{display:block;width:100%;margin-top:6px;border:1.5px solid #c4c4cc;background:#fff;border-radius:8px;padding:7px 4px;font-size:12.5px;font-weight:700;color:#333;font-family:inherit;cursor:pointer}
@@ -2142,7 +2152,7 @@ function timeSync(p,m){
 // 登録場所フォルダに入れる「もとの場所」を、p の写しから作る
 function regCopy(p){
   const m=JSON.parse(JSON.stringify(p));
-  ['folder','done','hai','sh','hy','pin','dup','kuFrom','zuiFrom','yamaFrom'].forEach(k=>delete m[k]);
+  ['folder','done','hai','sh','hy','pin','kind','dup','kuFrom','zuiFrom','yamaFrom'].forEach(k=>delete m[k]);
   return m;
 }
 // ふつうのフォルダの中に、区の付いた場所があれば、もとの場所を登録場所フォルダへ移し、フォルダには写しを残す。
@@ -3183,6 +3193,24 @@ function mvSetPin(k,c){
   const n=PINS.find(x=>x[0]===c);
   sAdd();toast(p.name+' のピンを'+(n?n[1]+'に':'元の色に')+'しました');
 }
+// 配達の種類（p.kind）：[覚えておく名前, 画面に出す文字, アイコンの下の短い文字, 色, 絵]。1か所に1つ
+const KINDS=[
+  ['pack','ゆうパック','パック','#9a5b1e','<path d="M3 7l12 4 12-4-12-5z" fill="#efc48f"/><path d="M3 7l12 4v12L3 19z" fill="#d9a066"/><path d="M15 11v12l12-4V7z" fill="#b87a40"/><path d="M7.500 5.200l12 4v5l3-1V8.200l-12-4.300z" fill="#e02020"/>'],
+  ['letter','レターパック','レタパ','#d0202a','<rect x="4" y="1.500" width="22" height="21" rx="2" fill="#e8323c"/><path d="M4 6h22" stroke="#fff" stroke-width="1.500"/><rect x="7" y="9" width="16" height="10" rx="1" fill="#fff"/><path d="M9.500 12h11M9.500 15.500h7" stroke="#e8323c" stroke-width="1.500"/>'],
+  ['packet','ゆうパケット','パケット','#1c8a3e','<path d="M2 11l7-5h19l-6 5z" fill="#9fdcb1"/><path d="M2 11h20v7H2z" fill="#3fb865"/><path d="M22 11l6-5v7l-6 5z" fill="#1c8a3e"/><rect x="5" y="13" width="8" height="3" rx=".5" fill="#fff"/>'],
+  ['click','クリックポスト','クリポ','#1a62c8','<rect x="2" y="3" width="22" height="15" rx="2" fill="#cfe2ff" stroke="#1a62c8" stroke-width="1.500"/><path d="M3 5l10 7 10-7" fill="none" stroke="#1a62c8" stroke-width="1.500"/><path d="M16 9l12 6-5 1.500 3 5-2.500 1.500-3-5-3.500 3.500z" fill="#222" stroke="#fff" stroke-width="1.200" stroke-linejoin="round"/>'],
+  ['kaki','書留','書留','#7a2fa8','<rect x="2" y="3" width="26" height="18" rx="2" fill="#fff" stroke="#7a2fa8" stroke-width="1.500"/><path d="M2.700 7.500h24.600" stroke="#e02020" stroke-width="2.500"/><circle cx="21" cy="14.500" r="4.500" fill="none" stroke="#e02020" stroke-width="1.500"/><path d="M18.800 14.500l1.700 1.700 2.900-3.200" fill="none" stroke="#e02020" stroke-width="1.500"/><path d="M5.500 12.500h8M5.500 16.500h6" stroke="#7a2fa8" stroke-width="1.500"/>']];
+const kindOf=p=>KINDS.find(x=>x[0]===p.kind);
+const kindSvg=x=>`<svg viewBox="0 0 30 24" aria-hidden="true">${x[4]}</svg>`;
+function kindTag(p){const x=kindOf(p);return x?`<span class="mv-kind" style="--kd:${x[3]}" role="img" aria-label="${x[1]}">${kindSvg(x)}<i>${x[2]}</i></span>`:'';}
+function mvSetKind(k,c){
+  const p=mvList[k];if(!p)return;
+  if(c)p.kind=c;else delete p.kind;
+  save();
+  mvMap.closePopup();drawPins();
+  const x=kindOf(p);
+  sAdd();toast(p.name+(x?' を '+x[1]+' にしました':' の配達の種類を外しました'));
+}
 // 見せるための住所：郵便番号と都道府県を外して、市（宇治市など）から始める。覚えている住所は変えない
 function shortAddr(a){return cleanAddr(a||'').replace(/^(東京都|北海道|京都府|大阪府|[^\s市区町村]{2,3}県)[\s　]*/,'');}
 function popupHTML(k){
@@ -3192,6 +3220,10 @@ function popupHTML(k){
     <button type="button" class="mv-done${p.done?' on':''}" onclick="mvDone(${k})">${p.done?'✕ '+doneWord(p)+'（押すと外す）':'☐ '+doneWord(p)+'にする'}</button>
     ${mvFi>=0?`<button type="button" class="mv-fix mv-add" onclick="mvAddSame(${k})">➕ 同じ場所にもう1個足す</button>`:''}
     <label class="mv-num">番号を変える <select onchange="mvRenum(${k},+this.value)">${opts}</select> 番</label>
+    <div class="mv-tm kd"><span>配達の種類</span>
+      <button type="button" class="${!kindOf(p)?'on':''}" onclick="mvSetKind(${k},'')">なし</button>
+      ${KINDS.map(x=>`<button type="button" class="${p.kind===x[0]?'on':''}" style="--kd:${x[3]}" onclick="mvSetKind(${k},'${x[0]}')">${kindSvg(x)}${x[1]}</button>`).join('')}
+    </div>
     <div class="mv-tm"><span>時間指定</span>
       <button type="button" class="${!isPreset(p.time)?'on':''}" onclick="mvSetTime(${k},'')">なし</button>
       ${TIMES.map(([t,s,c])=>`<button type="button" class="${c}${p.time===t?' on':''}" onclick="mvSetTime(${k},'${t}')">${s}</button>`).join('')}
@@ -3338,9 +3370,9 @@ function drawPins(){
     const g=geoOf(p),grp=same.get(p)||[p],dx=(grp.indexOf(p)-(grp.length-1)/2)*32;   // 同じ場所のピンは横に並べる
     if(!g){miss.push(p.name);mvMarks.push(null);return;}
     const m=L.marker([g.lat,g.lon],{icon:L.divIcon({className:'',html:`<div class="mv-pin${timeCls(p.time)}${pinCls(p)}${p.done?' done':''}">${k+1}</div>`,iconSize:[30,30],iconAnchor:[15-dx,15],popupAnchor:[dx,-15]})})
-      .bindPopup(popupHTML(k),{autoPanPaddingTopLeft:[10,60]})
+      .bindPopup(popupHTML(k),{autoPanPaddingTopLeft:[10,60],maxHeight:Math.max(260,mvMap.getSize().y-120)})
       // ピンの上に、いつも名前だけの吹き出しを出す
-      .bindTooltip((isPreset(p.time)?`<span class="mv-when ${timeOf(p.time)[2]}">${timeText(p.time)}</span>`:'')+'<span class="mv-nm">'+(grp.length>1?'<span class="mv-no">'+(k+1)+'</span>':'')+(p.done?'<i class="mv-x">✕</i>':'')+esc(p.name||'')+(townOf(p.addr)?'<small>'+esc(townOf(p.addr))+'</small>':'')+'</span>',{permanent:true,interactive:true,direction:'top',offset:[0,-14],className:'mv-name'+(grp.length>1?' tw':'')+(p.done?' done':pinCls(p))})
+      .bindTooltip((isPreset(p.time)?`<span class="mv-when ${timeOf(p.time)[2]}">${timeText(p.time)}</span>`:'')+'<span class="mv-nm">'+(grp.length>1?'<span class="mv-no">'+(k+1)+'</span>':'')+(p.done?'<i class="mv-x">✕</i>':'')+esc(p.name||'')+(townOf(p.addr)?'<small>'+esc(townOf(p.addr))+'</small>':'')+'</span>'+kindTag(p),{permanent:true,interactive:true,direction:'top',offset:[0,-14],className:'mv-name'+(grp.length>1?' tw':'')+(p.done?' done':pinCls(p))})
       .addTo(mvLayer);
     m.dx=dx;
     mvMarks.push(m);
@@ -3362,7 +3394,7 @@ function mvTwin(ms){
   ms.slice().reverse().forEach((m,j)=>{
     const t=m.getTooltip(),e=t.getElement(),wh=e.querySelector('.mv-when');
     e.classList.toggle('tw-b',!j);
-    const h=e.offsetHeight+(wh?wh.offsetHeight+6:0)+4;   // update() で中身が作り直されるので、先に高さをはかる
+    const h=Math.max(e.offsetHeight,e.querySelector('.mv-kind')?38:0)+(wh?wh.offsetHeight+6:0)+4;   // update() で中身が作り直されるので、先に高さをはかる
     t.options.offset=L.point(0,-14-up);
     t.update();
     up+=h;
@@ -3373,7 +3405,7 @@ function mvTwin(ms){
 function mvAddSame(k){
   const p=mvList[k];if(!p||mvFi<0)return;
   const q=JSON.parse(JSON.stringify(p)),i=places.indexOf(p);
-  ['time','tKeep','done','pin'].forEach(f=>delete q[f]);
+  ['time','tKeep','done','pin','kind'].forEach(f=>delete q[f]);
   q.dup=1;
   places.splice(i+1,0,q);
   if(sel>i)sel++;
